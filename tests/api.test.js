@@ -1,0 +1,513 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { unzipSync, strFromU8 } from "fflate";
+const base = "http://localhost:3101";
+let server;
+const sessions = {};
+let logs = "";
+const env = {
+  ...process.env,
+  DATA_DIR: path.resolve("test-results/api-" + randomUUID()),
+  PORT: "3101",
+  APP_ORIGIN: base,
+  HOST: "127.0.0.1",
+};
+before(async () => {
+  const seed = spawnSync(process.execPath, ["server/seed.js"], {
+    env,
+    encoding: "utf8",
+  });
+  assert.equal(seed.status, 0, seed.stderr);
+  server = spawn(process.execPath, ["server/index.js"], {
+    env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  server.stdout.on("data", (x) => (logs += x));
+  server.stderr.on("data", (x) => (logs += x));
+  let ready = false;
+  for (let i = 0; i < 100; i++) {
+    try {
+      await fetch(base);
+      ready = true;
+      break;
+    } catch {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+  assert.ok(ready, logs);
+  for (const role of ["sekretaris", "bendahara", "ketua", "siswa"]) {
+    const r = await fetch(base + "/api/login", {
+      method: "POST",
+      headers: { Origin: base, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: role + "@myclass.demo",
+        password: "MyClassDemo!2026",
+      }),
+    });
+    assert.equal(r.status, 200);
+    const b = await r.json();
+    sessions[role] = {
+      cookie: r.headers.get("set-cookie").split(";")[0],
+      csrf: b.csrf,
+      id: b.user.id,
+    };
+  }
+});
+after(() => server?.kill());
+async function req(role, url, body, method = "POST", extra = {}) {
+  const s = sessions[role] || {};
+  return fetch(base + "/api" + url, {
+    method,
+    headers: {
+      Origin: base,
+      "Content-Type": "application/json",
+      Cookie: s.cookie || "",
+      "X-CSRF-Token": s.csrf || "",
+      ...extra,
+    },
+    ...(method === "GET" ? {} : { body: JSON.stringify(body || {}) }),
+  });
+}
+const json = async (role, url) => (await req(role, url, null, "GET")).json();
+test("autentikasi, sesi HttpOnly, CSRF, asal permintaan dan brute force", async () => {
+  assert.equal((await fetch(base + "/api/students")).status, 401);
+  assert.equal(
+    (
+      await req("siswa", "/tasks/1/check", { done: true }, "POST", {
+        "X-CSRF-Token": "palsu",
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await req("siswa", "/tasks/1/check", { done: true }, "POST", {
+        Origin: "https://asing.example",
+      })
+    ).status,
+    403,
+  );
+  const login = await fetch(base + "/api/login", {
+    method: "POST",
+    headers: { Origin: base, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email: "siswa@myclass.demo",
+      password: "MyClassDemo!2026",
+    }),
+  });
+  assert.match(login.headers.get("set-cookie"), /HttpOnly/);
+  assert.match(login.headers.get("set-cookie"), /SameSite=Strict/);
+  for (let i = 0; i < 8; i++)
+    assert.equal(
+      (
+        await req(null, "/login", {
+          email: "asing@myclass.demo",
+          password: "salah",
+        })
+      ).status,
+      401,
+    );
+  assert.equal(
+    (
+      await req(null, "/login", {
+        email: "asing@myclass.demo",
+        password: "salah",
+      })
+    ).status,
+    429,
+  );
+});
+test("RBAC melarang lintas modul meskipun memanggil API langsung", async () => {
+  for (const role of ["bendahara", "ketua", "siswa"])
+    assert.equal(
+      (
+        await req(role, "/attendance", {
+          date: "2026-12-10",
+          entries: [{ user_id: 1, status: "Hadir" }],
+        })
+      ).status,
+      403,
+    );
+  for (const role of ["sekretaris", "ketua", "siswa"])
+    assert.equal(
+      (
+        await req(role, "/ledger", {
+          date: "2026-12-10",
+          kind: "masuk",
+          amount: 100,
+          description: "x",
+        })
+      ).status,
+      403,
+    );
+  for (const role of ["sekretaris", "bendahara", "siswa"])
+    assert.equal(
+      (
+        await req(role, "/announcements", {
+          title: "x",
+          body: "x",
+          pinned: false,
+        })
+      ).status,
+      403,
+    );
+  assert.equal((await req("siswa", "/audit", null, "GET")).status, 403);
+});
+let medical, receipt;
+async function upload(role, kind, buffer) {
+  const fd = new FormData();
+  fd.append("kind", kind);
+  fd.append("file", new Blob([buffer], { type: "image/png" }), "bukti.png");
+  return fetch(base + "/api/files", {
+    method: "POST",
+    headers: {
+      Origin: base,
+      Cookie: sessions[role].cookie,
+      "X-CSRF-Token": sessions[role].csrf,
+    },
+    body: fd,
+  });
+}
+const png = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=",
+  "base64",
+);
+test("unggah bukti privat, jenis file, pembatasan kesehatan dan nota", async () => {
+  assert.equal((await upload("bendahara", "medical", png)).status, 403);
+  assert.equal(
+    (await upload("sekretaris", "medical", Buffer.from("<svg>script</svg>")))
+      .status,
+    400,
+  );
+  let r = await upload("sekretaris", "medical", png);
+  assert.equal(r.status, 201);
+  medical = (await r.json()).id;
+  r = await upload("bendahara", "receipt", png);
+  receipt = (await r.json()).id;
+  assert.equal(
+    (await req("sekretaris", "/files/" + medical, null, "GET")).status,
+    200,
+  );
+  for (const role of ["bendahara", "ketua", "siswa"])
+    assert.equal(
+      (await req(role, "/files/" + medical, null, "GET")).status,
+      403,
+    );
+  assert.equal(
+    (await req("siswa", "/files/" + receipt, null, "GET")).status,
+    403,
+  );
+  assert.equal((await fetch(base + "/data/private/" + medical)).status, 404);
+});
+test("absensi tersimpan, privasi respons, validasi dan transaksi atomik", async () => {
+  assert.equal(
+    (
+      await req("sekretaris", "/attendance", {
+        date: "2026-12-10",
+        entries: [
+          {
+            user_id: 4,
+            status: "Sakit",
+            note: "Catatan rahasia",
+            file_id: medical,
+          },
+          { user_id: 1, status: "Hadir" },
+        ],
+      })
+    ).status,
+    200,
+  );
+  let rows = await json(
+    "sekretaris",
+    "/attendance?start=2026-12-10&end=2026-12-10",
+  );
+  assert.equal(rows.length, 2);
+  assert.equal(rows.find((x) => x.user_id === 4).file_id, medical);
+  rows = await json("siswa", "/attendance?start=2026-12-10&end=2026-12-10");
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].user_id, 4);
+  assert.equal(rows[0].note, "");
+  assert.equal(rows[0].file_id, null);
+  assert.equal(
+    (
+      await req("sekretaris", "/attendance", {
+        date: "2026-02-30",
+        entries: [],
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await req("sekretaris", "/attendance", {
+        date: "2026-12-10",
+        entries: [
+          { user_id: 1, status: "Alpa" },
+          { user_id: 99999, status: "Hadir" },
+        ],
+      })
+    ).status,
+    400,
+  );
+  rows = await json(
+    "sekretaris",
+    "/attendance?start=2026-12-10&end=2026-12-10",
+  );
+  assert.equal(rows.find((x) => x.user_id === 1).status, "Hadir");
+});
+test("kas publik, nota wajib, pembayaran privat dan pencegahan bayar berlebih", async () => {
+  assert.equal(
+    (
+      await req("bendahara", "/ledger", {
+        date: "2026-12-10",
+        kind: "keluar",
+        amount: 30000,
+        description: "Alat kebersihan",
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await req("bendahara", "/ledger", {
+        date: "2026-12-10",
+        kind: "keluar",
+        amount: -1,
+        description: "Alat",
+        file_id: receipt,
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await req("bendahara", "/ledger", {
+        date: "2026-12-10",
+        kind: "keluar",
+        amount: 30000,
+        description: "Alat kebersihan",
+        file_id: receipt,
+      })
+    ).status,
+    201,
+  );
+  assert.equal(
+    (await req("siswa", "/files/" + receipt, null, "GET")).status,
+    200,
+  );
+  const ledger = await json("siswa", "/ledger");
+  assert.ok(ledger.length);
+  assert.ok(ledger.every((x) => !("user_id" in x) && !("created_by" in x)));
+  const p = await json("siswa", "/payments");
+  assert.ok(p.payments.every((x) => x.user_id === 4));
+  const chair = await json("ketua", "/payments");
+  assert.ok(chair.payments.every((x) => x.user_id === 3));
+  assert.equal(
+    (
+      await req("bendahara", "/payments", {
+        user_id: 9,
+        period_id: 1,
+        amount: 10000,
+        date: "2026-12-10",
+      })
+    ).status,
+    201,
+  );
+  assert.equal(
+    (
+      await req("bendahara", "/payments", {
+        user_id: 9,
+        period_id: 1,
+        amount: 15000,
+        date: "2026-12-10",
+      })
+    ).status,
+    400,
+  );
+  assert.equal((await json("siswa", "/dashboard")).balance, 140000);
+});
+test("jadwal, piket, tugas pribadi, pengumuman dan audit", async () => {
+  assert.equal(
+    (
+      await req("sekretaris", "/lessons", {
+        day: 1,
+        start: "09:00",
+        end: "08:00",
+        subject: "Uji",
+        teacher: "Guru",
+        supplies: "",
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await req("sekretaris", "/lessons", {
+        day: 1,
+        start: "13:00",
+        end: "14:00",
+        subject: "Uji",
+        teacher: "Guru",
+        supplies: "Buku",
+      })
+    ).status,
+    201,
+  );
+  assert.equal(
+    (await req("siswa", "/tasks/1/check", { done: true })).status,
+    200,
+  );
+  assert.equal((await json("siswa", "/tasks"))[0].done, 1);
+  assert.equal((await json("ketua", "/tasks"))[0].done, 0);
+  const duties = await json("siswa", "/duties?date=2026-12-10");
+  const own = duties.duties.find((d) => d.user_id === 4),
+    other = duties.duties.find((d) => d.user_id !== 4);
+  assert.equal(
+    (
+      await req("siswa", "/duty-check", {
+        date: "2026-12-10",
+        duty_id: own.id,
+        task: "Menyapu",
+        done: true,
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await req("siswa", "/duty-check", {
+        date: "2026-12-11",
+        duty_id: own.id,
+        task: "Menyapu",
+        done: true,
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await req("siswa", "/duty-check", {
+        date: "2026-12-10",
+        duty_id: other.id,
+        task: "Menyapu",
+        done: true,
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await req("ketua", "/announcements", {
+        title: "Rapat kelas",
+        body: "Besok pagi.",
+        pinned: true,
+      })
+    ).status,
+    201,
+  );
+  assert.equal(
+    (
+      await req("ketua", "/approvals", {
+        type: "kas",
+        start: "2026-12-01",
+        end: "2026-12-10",
+      })
+    ).status,
+    200,
+  );
+  const audit = await json("ketua", "/audit");
+  assert.ok(audit.some((x) => x.action === "approve"));
+  assert.ok(audit.every((x) => !("detail" in x)));
+});
+test("PDF, CSV dan Excel valid, tidak membocorkan surat atau identitas pembayaran", async () => {
+  for (const [role, type] of [
+    ["sekretaris", "absensi"],
+    ["bendahara", "kas"],
+  ])
+    for (const format of ["csv", "xlsx", "pdf"]) {
+      const r = await req(
+        role,
+        `/reports?type=${type}&format=${format}&start=2026-12-01&end=2026-12-31`,
+        null,
+        "GET",
+      );
+      assert.equal(r.status, 200);
+      const buffer = Buffer.from(await r.arrayBuffer());
+      assert.ok(buffer.length > 50);
+      if (format === "pdf")
+        assert.equal(buffer.subarray(0, 5).toString(), "%PDF-");
+      if (format === "csv") {
+        assert.ok(!buffer.toString().includes("Catatan rahasia"));
+        assert.ok(!buffer.toString().includes(medical));
+      }
+      if (format === "xlsx") {
+        const files = unzipSync(buffer);
+        assert.ok(files["xl/worksheets/sheet1.xml"]);
+        assert.match(strFromU8(files["xl/workbook.xml"]), /Laporan/);
+      }
+    }
+  assert.equal(
+    (
+      await req(
+        "siswa",
+        "/reports?type=absensi&format=csv&start=2026-12-01&end=2026-12-31",
+        null,
+        "GET",
+      )
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await req(
+        "ketua",
+        "/reports?type=kas&format=csv&start=2026-12-01&end=2026-12-31",
+        null,
+        "GET",
+      )
+    ).status,
+    403,
+  );
+});
+test("ubah sandi mencabut seluruh sesi pengguna dan login lama ditolak", async () => {
+  assert.equal(
+    (
+      await req("siswa", "/password", {
+        current: "salah",
+        password: "MyClassBaru!2026",
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await req("siswa", "/password", {
+        current: "MyClassDemo!2026",
+        password: "MyClassBaru!2026",
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await req("siswa", "/me", null, "GET")).status, 401);
+  assert.equal(
+    (
+      await req(null, "/login", {
+        email: "siswa@myclass.demo",
+        password: "MyClassDemo!2026",
+      })
+    ).status,
+    401,
+  );
+  assert.equal(
+    (
+      await req(null, "/login", {
+        email: "siswa@myclass.demo",
+        password: "MyClassBaru!2026",
+      })
+    ).status,
+    200,
+  );
+});

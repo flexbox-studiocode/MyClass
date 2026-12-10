@@ -1,0 +1,33 @@
+{
+  "name": "myclass",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "dev": "node --env-file-if-exists=.env --watch server/index.js",
+    "seed": "node --env-file-if-exists=.env server/seed.js",
+    "user": "node --env-file-if-exists=.env server/user.js",
+    "test": "node --test --test-concurrency=1 tests/api.test.js",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "multer": "^2.0.2",
+    "pdfkit": "^0.17.2",
+    "write-excel-file": "^4.1.10",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.0",
+    "fflate": "^0.8.4",
+    "prettier": "^3.10.2"
+  },
+  "overrides": {
+    "minimatch": "^11.0.8"
+  }
+}
