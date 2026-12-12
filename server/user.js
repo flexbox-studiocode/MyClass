@@ -4,9 +4,9 @@ const password = process.env.NEW_USER_PASSWORD;
 if (
   !name ||
   !email ||
-  !["sekretaris", "bendahara", "ketua", "siswa"].includes(role) ||
-  !Number.isInteger(Number(number)) ||
-  Number(number) < 1 ||
+  !["admin", "sekretaris", "bendahara", "ketua", "siswa"].includes(role) ||
+  (role !== "admin" &&
+    (!Number.isInteger(Number(number)) || Number(number) < 1)) ||
   !password ||
   password.length < 12
 )
@@ -19,6 +19,6 @@ run(
   email.toLowerCase(),
   passwordHash(password),
   role,
-  Number(number),
+  role === "admin" ? null : Number(number),
 );
 console.log("Pengguna dibuat.");

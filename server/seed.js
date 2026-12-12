@@ -30,6 +30,12 @@ export function seed() {
       ),
     );
     run("INSERT INTO settings VALUES('demo','true')");
+    run(
+      "INSERT INTO users(name,email,password,role,number) VALUES(?,?,?,'admin',NULL)",
+      "Admin BPH",
+      "admin@myclass.demo",
+      passwordHash("MyClassDemo!2026"),
+    );
     run("INSERT INTO periods(label,amount) VALUES('Desember 2026',20000)");
     for (let i = 1; i <= 8; i++) {
       const l = run(
@@ -80,7 +86,7 @@ export function seed() {
     );
   });
   console.log(
-    "Data fiktif siap. Login: sekretaris / bendahara / ketua / siswa @myclass.demo; sandi: MyClassDemo!2026",
+    "Data fiktif siap. Login: admin / sekretaris / bendahara / ketua / siswa @myclass.demo; sandi: MyClassDemo!2026",
   );
 }
 if (process.argv[1]?.endsWith("seed.js")) {

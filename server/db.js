@@ -11,7 +11,7 @@ export const dataDir = path.resolve(process.env.DATA_DIR || "./data");
 mkdirSync(path.join(dataDir, "private"), { recursive: true });
 export const db = new DatabaseSync(path.join(dataDir, "myclass.sqlite"));
 db.exec(`PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;
-CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL, password TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('sekretaris','bendahara','ketua','siswa')), number INTEGER UNIQUE NOT NULL);
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL, password TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('admin','sekretaris','bendahara','ketua','siswa')), number INTEGER UNIQUE, active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)), CHECK((role='admin' AND number IS NULL) OR (role!='admin' AND number>0)));
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), csrf TEXT NOT NULL, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS login_attempts(key TEXT PRIMARY KEY, count INTEGER NOT NULL, until INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id), kind TEXT NOT NULL CHECK(kind IN ('medical','receipt')), mime TEXT NOT NULL, size INTEGER NOT NULL, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
@@ -31,6 +31,32 @@ CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit BEGIN SELECT
 CREATE TABLE IF NOT EXISTS approvals(id INTEGER PRIMARY KEY, start TEXT NOT NULL, end TEXT NOT NULL, type TEXT NOT NULL, actor INTEGER NOT NULL REFERENCES users(id), created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
 `);
+// Rebuild only the users table: old databases have a four-role CHECK constraint.
+// IDs and related records remain intact. Foreign keys are checked before commit.
+if (
+  !db
+    .prepare("PRAGMA table_info(users)")
+    .all()
+    .some((c) => c.name === "active")
+) {
+  const backup = path.join(dataDir, "before-admin-" + Date.now() + ".sqlite");
+  db.prepare("VACUUM INTO ?").run(backup);
+  db.exec("PRAGMA foreign_keys=OFF; BEGIN IMMEDIATE;");
+  try {
+    db.exec(`CREATE TABLE users_v2(id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL, password TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('admin','sekretaris','bendahara','ketua','siswa')), number INTEGER UNIQUE, active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)), CHECK((role='admin' AND number IS NULL) OR (role!='admin' AND number>0)));
+      INSERT INTO users_v2(id,name,email,password,role,number) SELECT id,name,email,password,role,number FROM users;
+      DROP TABLE users;
+      ALTER TABLE users_v2 RENAME TO users;`);
+    if (db.prepare("PRAGMA foreign_key_check").all().length)
+      throw new Error("Migrasi dibatalkan: relasi data tidak valid.");
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  } finally {
+    db.exec("PRAGMA foreign_keys=ON");
+  }
+}
 export const all = (sql, ...args) => db.prepare(sql).all(...args);
 export const get = (sql, ...args) => db.prepare(sql).get(...args);
 export const run = (sql, ...args) => db.prepare(sql).run(...args);

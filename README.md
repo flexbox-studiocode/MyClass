@@ -24,12 +24,27 @@ Semua akun berikut memakai sandi **`MyClassDemo!2026`**. Nama, transaksi, jadwal
 
 | Email                   | Peran       |
 | ----------------------- | ----------- |
+| admin@myclass.demo      | Admin BPH   |
 | sekretaris@myclass.demo | Sekretaris  |
 | bendahara@myclass.demo  | Bendahara   |
 | ketua@myclass.demo      | Ketua kelas |
 | siswa@myclass.demo      | Siswa       |
 
-Terdapat 12 anggota fiktif; empat di atas mewakili seluruh peran. Tombol pengisian akun demo hanya muncul ketika database memiliki penanda demo.
+Terdapat 12 anggota kelas fiktif dan satu akun admin BPH terpisah. Lima akun di atas mewakili seluruh peran. Tombol pengisian akun demo hanya muncul ketika database memiliki penanda demo.
+
+## Admin BPH dan desain baru
+
+Pembaruan 12 Desember 2026: beranda dengan ilustrasi original, identitas MyClass yang konsisten, navigasi berkelompok, judul fitur yang langsung, serta akses cepat sesuai peran. Tampilan anggota pada ponsel menjadi kartu agar tombol Edit dan Atur sandi mudah dijangkau. Tanggal absensi/piket yang dipilih tetap tersimpan selama tab browser dibuka.
+
+Akun **Admin BPH khusus** mengelola menu **Admin BPH**:
+
+1. **Anggota & peran** — tambah akun, cari anggota, filter peran, edit nama/email/nomor/peran, nonaktifkan/aktifkan akun, dan atur ulang sandi.
+2. **Identitas kelas** — nama kelas, nama sekolah, dan tahun ajaran yang tersimpan untuk seluruh anggota.
+3. **Riwayat aktivitas** — 200 aktivitas terbaru dengan istilah Indonesia, tanpa detail surat kesehatan atau sandi.
+
+Admin tidak masuk daftar absensi/iuran/piket. Sekretaris, bendahara, dan ketua tetap menjadi anggota kelas dengan tugas masing-masing. Admin tidak dapat menonaktifkan atau mengganti perannya sendiri, dan minimal satu admin harus tetap aktif. Perubahan peran/email/status serta reset sandi mencabut sesi pengguna terkait; akun nonaktif tidak bisa login. Riwayat anggota tetap tersimpan, bukan dihapus.
+
+Jika memperbarui database demo versi lama, jalankan **npm run seed:admin** sekali. Perintah ini menambahkan akun admin demo tanpa menghapus data atau mengatur ulang sandi akun yang sudah ada. Database lama dimigrasikan otomatis, dengan snapshot SQLite di **DATA_DIR/before-admin-<waktu>.sqlite** sebelum perubahan tabel pengguna.
 
 ## Fitur dan akses
 
@@ -45,7 +60,7 @@ Terdapat 12 anggota fiktif; empat di atas mewakili seluruh peran. Tombol pengisi
 | Pengumuman   | Ketua menerbitkan, menyematkan, dan menghapus pengumuman. Semua anggota dapat membacanya.                                                                                                                                                          |
 | Laporan      | Sekretaris mengekspor rekap absensi, bendahara mengekspor arus kas ke PDF, CSV, atau XLSX; rentang bebas dengan pintasan minggu/bulan/semester. Surat dan catatan kesehatan tidak ikut ekspor.                                                     |
 | Persetujuan  | Ketua mencatat peninjauan rentang laporan. Ini merupakan catatan persetujuan, bukan pembekuan data; perubahan berikutnya tetap masuk audit.                                                                                                        |
-| Audit        | Login, unggah/akses bukti, perubahan data, persetujuan, dan ekspor tercatat. Ketua melihat 200 aktivitas terbaru tanpa detail sensitif. Trigger database menolak UPDATE/DELETE pada audit.                                                         |
+| Audit        | Login, unggah/akses bukti, perubahan data, persetujuan, dan ekspor tercatat. Ketua dan admin BPH melihat 200 aktivitas terbaru tanpa detail sensitif. Trigger database menolak UPDATE/DELETE pada audit.                                           |
 | Profil       | Informasi peran dan penggantian sandi. Mengganti sandi mencabut semua sesi pengguna.                                                                                                                                                               |
 
 ## Arsitektur dan perlindungan data
@@ -55,20 +70,20 @@ Terdapat 12 anggota fiktif; empat di atas mewakili seluruh peran. Tombol pengisi
 - Kata sandi di-hash dengan `scrypt` dan salt acak. Token sesi acak 256-bit hanya berada dalam cookie HttpOnly/SameSite=Strict; hash token tersimpan di database. Sesi kedaluwarsa setelah 8 jam. Percobaan login gagal dibatasi 8 kali per kombinasi alamat klien/email selama 15 menit.
 - Mutasi memerlukan Origin yang cocok serta token CSRF sesi (kecuali login, yang tetap memerlukan Origin). Helmet mengatur header keamanan dan CSP. Teks pengguna di-escape saat dirender; ekspor CSV melindungi sel berawalan formula.
 - Bukti hanya PNG/JPEG, maksimal 5 MB, diperiksa signature isinya. Nama asli tidak disimpan. Berkas berada di `data/private` dengan ID acak, **di luar public** dan hanya dikirim melalui endpoint terautentikasi. Surat medis hanya untuk sekretaris, termasuk jika URL diketahui; nota belum tertaut transaksi tidak terbuka ke anggota lain.
-- Semua pengurus diperlakukan sebagai anggota kelas juga. Tidak ada pendaftaran publik atau pemilihan peran dari browser.
-- UI memakai palet #2563EB, #F8FAFC, #0F172A, #F59E0B, #10B981, #EF4444, #DBEAFE, #E2E8F0. Logo tersedia di `public/logo.svg`; tidak memerlukan font, gambar, atau CDN eksternal.
+- Ketua, sekretaris, dan bendahara diperlakukan sebagai anggota kelas; akun admin BPH khusus berada di luar daftar absensi/iuran. Tidak ada pendaftaran publik. Hanya admin BPH yang dapat menetapkan peran akun melalui panel admin.
+- UI memakai palet #2563EB, #F8FAFC, #0F172A, #F59E0B, #10B981, #EF4444, #DBEAFE, #E2E8F0. Logo tersedia di `public/logo.svg` dan `public/logo-wordmark.svg`; ilustrasi vektor beranda ada di `public/classroom.svg`; tidak memerlukan font, gambar, atau CDN eksternal.
 
 ### Database nyata tanpa demo
 
-Pilih `DATA_DIR` baru di `.env`, lalu buat setiap pengguna melalui CLI. Jangan jalankan seed untuk data nyata. Siswa memerlukan akun sendiri untuk memiliki absensi/iuran/progres pribadi.
+Pilih `DATA_DIR` baru di `.env`, lalu buat admin pertama melalui CLI. Setelah itu masuk sebagai admin untuk membuat anggota melalui panel Admin BPH. Jangan jalankan seed untuk data nyata. Siswa memerlukan akun sendiri untuk memiliki absensi/iuran/progres pribadi.
 
 ```powershell
 $env:NEW_USER_PASSWORD = 'GantiDenganSandiUnikYangPanjang'
-npm run user -- "Nama Sekretaris" sekretaris@sekolah.id sekretaris 1
+npm run user -- "Admin BPH" admin@sekolah.id admin
 Remove-Item Env:NEW_USER_PASSWORD
 ```
 
-Peran yang diterima: `sekretaris`, `bendahara`, `ketua`, `siswa`; nomor absen dan email harus unik. Akun tidak dapat mengubah perannya sendiri. Untuk pemulihan sandi yang terlupa, diperlukan pengelolaan database oleh operator tepercaya; reset melalui email belum disediakan.
+Peran yang diterima: `admin`, `sekretaris`, `bendahara`, `ketua`, `siswa`. Admin tidak diberi nomor absen; anggota lain memerlukan nomor absen unik. Email harus unik untuk semua akun. Admin dapat mengatur ulang sandi anggota melalui panel tanpa mengetahui sandi lamanya. Pemulihan akun admin terakhir memerlukan operator tepercaya; reset melalui email belum disediakan.
 
 ### Pengoperasian dan pencadangan
 
@@ -89,8 +104,9 @@ npm audit
 
 Pengujian memakai database fiktif terpisah di `test-results/`, tidak mengubah `data/` utama. Port uji adalah 3101 (API) dan 3102 (browser). Kedua port harus kosong. `fflate` dipakai untuk memeriksa isi ZIP/XML ekspor XLSX dalam pengujian.
 
-- 8 kelompok API: sesi/CSRF/Origin/pembatasan login, seluruh peran, bukti privat, absensi dan rollback, kas dan kelebihan pembayaran, jadwal/piket/progres pribadi, validitas PDF/CSV/XLSX, pencabutan sesi setelah ganti sandi.
-- 4 skenario browser Chromium: sekretaris menyimpan absensi dan mengunduh laporan; bendahara mengunggah nota dan menerima iuran lalu berganti ke siswa untuk memeriksa privasi; ketua menerbitkan pengumuman/tugas/persetujuan; siswa pada viewport 390 px menandai tugas dan memuat ulang progres.
-- Tangkapan layar: `test-results/dashboard-desktop.png` dan `test-results/dashboard-mobile.png`. Trace disimpan saat kegagalan; lihat dengan `npx playwright show-trace <path-trace.zip>`.
+- 9 kelompok API: sesi/CSRF/Origin/pembatasan login, seluruh peran, bukti privat, absensi dan rollback, kas dan kelebihan pembayaran, jadwal/piket/progres pribadi, validitas PDF/CSV/XLSX, pencabutan sesi setelah ganti sandi, serta pengelolaan admin BPH dan pencabutan sesi saat peran/status berubah.
+- 1 pengujian migrasi database versi lama: ID dan catatan tetap utuh, relasi foreign key valid, serta snapshot backup dan migrasi idempoten.
+- 5 skenario browser Chromium: admin BPH membuat/mengubah/menonaktifkan akun, mengatur ulang sandi, memperbarui identitas kelas, dan memakai kartu anggota di ponsel; sekretaris menyimpan absensi dan mengunduh laporan; bendahara mengunggah nota dan menerima iuran lalu berganti ke siswa untuk memeriksa privasi; ketua menerbitkan pengumuman/tugas/persetujuan; siswa pada viewport 390 px menandai tugas dan memuat ulang progres.
+- Tangkapan layar: `test-results/dashboard-desktop.png`, `test-results/dashboard-mobile.png`, `test-results/login-redesign.png`, `test-results/dashboard-admin.png`, `test-results/admin-members-desktop.png`, dan `test-results/admin-members-mobile.png`. Trace disimpan saat kegagalan; lihat dengan `npx playwright show-trace <path-trace.zip>`.
 
-Hasil verifikasi implementasi dicatat di [docs/VERIFIKASI.md](docs/VERIFIKASI.md). Tidak ada push ke remote yang dilakukan.
+Hasil verifikasi implementasi dicatat di [docs/VERIFIKASI.md](docs/VERIFIKASI.md).

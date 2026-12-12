@@ -38,7 +38,7 @@ before(async () => {
     }
   }
   assert.ok(ready, logs);
-  for (const role of ["sekretaris", "bendahara", "ketua", "siswa"]) {
+  for (const role of ["admin", "sekretaris", "bendahara", "ketua", "siswa"]) {
     const r = await fetch(base + "/api/login", {
       method: "POST",
       headers: { Origin: base, "Content-Type": "application/json" },
@@ -471,6 +471,182 @@ test("PDF, CSV dan Excel valid, tidak membocorkan surat atau identitas pembayara
     ).status,
     403,
   );
+});
+test("admin BPH mengelola akun dan identitas tanpa akses surat medis atau mutasi kas", async () => {
+  for (const role of ["sekretaris", "bendahara", "ketua", "siswa"]) {
+    assert.equal((await req(role, "/admin/users", null, "GET")).status, 403);
+    assert.equal(
+      (
+        await req(
+          role,
+          "/admin/class",
+          { class_name: "Uji", school_name: "Uji", school_year: "2026" },
+          "PUT",
+        )
+      ).status,
+      403,
+    );
+  }
+  assert.equal(
+    (await req("admin", "/files/" + medical, null, "GET")).status,
+    403,
+  );
+  assert.equal(
+    (
+      await req("admin", "/ledger", {
+        date: "2026-12-12",
+        kind: "masuk",
+        amount: 100,
+        description: "Dilarang",
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (await req("admin", "/attendance", { date: "2026-12-12", entries: [] }))
+      .status,
+    403,
+  );
+  assert.equal((await req("admin", "/audit", null, "GET")).status, 200);
+  assert.ok((await json("admin", "/payments")).payments.length === 0);
+  const roster = await json("admin", "/students");
+  assert.equal(roster.length, 12);
+  assert.ok(roster.every((x) => x.id !== sessions.admin.id));
+  const payload = {
+    name: "Anggota Uji",
+    email: "anggota-uji@myclass.demo",
+    role: "siswa",
+    number: 14,
+    active: true,
+    password: "SandiAwalUji!2026",
+  };
+  assert.equal(
+    (await req("admin", "/admin/users", { ...payload, number: null })).status,
+    400,
+  );
+  assert.equal(
+    (await req("admin", "/admin/users", { ...payload, password: "pendek" }))
+      .status,
+    400,
+  );
+  let r = await req("admin", "/admin/users", payload);
+  assert.equal(r.status, 201);
+  let user = await r.json();
+  assert.ok(!("password" in user));
+  assert.equal((await req("admin", "/admin/users", payload)).status, 409);
+  r = await req(null, "/login", {
+    email: payload.email,
+    password: payload.password,
+  });
+  assert.equal(r.status, 200);
+  const oldCookie = r.headers.get("set-cookie").split(";")[0];
+  assert.equal(
+    (
+      await req(
+        "admin",
+        "/admin/users/" + user.id,
+        { ...user, role: "bendahara", active: true },
+        "PUT",
+      )
+    ).status,
+    200,
+  );
+  assert.equal(
+    (await fetch(base + "/api/me", { headers: { Cookie: oldCookie } })).status,
+    401,
+  );
+  assert.equal(
+    (
+      await req("admin", "/admin/users/" + user.id + "/password", {
+        password: "SandiBaruUji!2026",
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await req(null, "/login", {
+        email: payload.email,
+        password: payload.password,
+      })
+    ).status,
+    401,
+  );
+  r = await req(null, "/login", {
+    email: payload.email,
+    password: "SandiBaruUji!2026",
+  });
+  assert.equal(r.status, 200);
+  const activeCookie = r.headers.get("set-cookie").split(";")[0];
+  assert.equal(
+    (
+      await req(
+        "admin",
+        "/admin/users/" + user.id,
+        { ...user, active: false },
+        "PUT",
+      )
+    ).status,
+    200,
+  );
+  assert.equal(
+    (await fetch(base + "/api/me", { headers: { Cookie: activeCookie } }))
+      .status,
+    401,
+  );
+  assert.equal(
+    (
+      await req(null, "/login", {
+        email: payload.email,
+        password: "SandiBaruUji!2026",
+      })
+    ).status,
+    401,
+  );
+  const admin = (await json("admin", "/admin/users")).find(
+    (u) => u.id === sessions.admin.id,
+  );
+  assert.equal(
+    (
+      await req(
+        "admin",
+        "/admin/users/" + admin.id,
+        { ...admin, active: false },
+        "PUT",
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await req(
+        "admin",
+        "/admin/users/" + admin.id,
+        { ...admin, role: "siswa", number: 99, active: true },
+        "PUT",
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await req(
+        "admin",
+        "/admin/class",
+        {
+          class_name: "XI Kreatif",
+          school_name: "SMA Fiktif",
+          school_year: "2026 / 2027",
+        },
+        "PUT",
+      )
+    ).status,
+    200,
+  );
+  assert.equal((await json("siswa", "/class")).class_name, "XI Kreatif");
+  const log = await json("admin", "/audit");
+  assert.ok(log.some((x) => x.action === "reset_password"));
+  assert.ok(log.every((x) => !("detail" in x)));
 });
 test("ubah sandi mencabut seluruh sesi pengguna dan login lama ditolak", async () => {
   assert.equal(

@@ -1,12 +1,12 @@
 # Verifikasi MyClass
 
-Tanggal: 10 Desember 2026 (Asia/Jakarta).
+Tanggal: 12 Desember 2026 (Asia/Jakarta).
 
 Alur yang diperiksa: pengguna masuk melalui browser, memakai fungsi sesuai peran, server memvalidasi permintaan dan menyimpan data SQLite/bukti privat, kemudian browser menampilkan perubahan yang tetap ada setelah dimuat ulang.
 
 | Batas alur             | Hasil / bukti                                                                                                                                                                       |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Browser → autentikasi  | Login empat peran, logout, token HttpOnly/SameSite=Strict; permintaan tanpa login ditolak 401.                                                                                      |
+| Browser → autentikasi  | Login lima peran, logout, token HttpOnly/SameSite=Strict; permintaan tanpa login ditolak 401.                                                                                       |
 | Browser → API → SQLite | Absensi dan pembayaran disimpan, ditampilkan ulang; ceklis tugas pribadi bertahan setelah reload.                                                                                   |
 | Otorisasi              | Panggilan API lintas modul ditolak 403, termasuk sekretaris mengubah kas, bendahara mengubah absensi, dan siswa menerbitkan pengumuman.                                             |
 | Privasi                | Surat medis ditolak untuk bendahara/ketua/siswa; daftar pembayaran untuk peran selain bendahara hanya memuat pemilik sesi; ketua hanya menerima audit tanpa detail sensitif.        |
@@ -18,6 +18,16 @@ Alur yang diperiksa: pengguna masuk melalui browser, memakai fungsi sesuai peran
 
 Perbaikan dari pengujian: sidebar dibuat dapat digulir agar tombol Keluar tetap terjangkau pada viewport pendek. Selector pengujian keterangan transaksi dibuat spesifik karena meta description memiliki nama yang sama.
 
-8 kelompok pengujian API dan 4 skenario E2E lulus. Tidak ada deployment/push. Bukti runtime lokal dan tangkapan layar berada di direktori test-results yang diabaikan Git; perintah reproduksi tersedia di README.
+10 pengujian server (9 kelompok API dan 1 migrasi) serta 5 skenario E2E lulus. Bukti runtime lokal dan tangkapan layar berada di direktori test-results yang diabaikan Git; perintah reproduksi tersedia di README.
+
+Pembaruan desain dan admin BPH:
+
+- Beranda, halaman login, kartu ringkasan, ilustrasi vektor, dan navigasi diperbarui. Nama fitur dibuat langsung (Absensi, Uang kas, Jadwal, Tugas), dan akses cepat mengikuti peran. Logo tetap konsisten di login, sidebar, favicon, dan footer; versi wordmark juga disediakan.
+- Lima peran diuji. Admin BPH dapat membuat akun, mengubah peran, mengatur ulang sandi, menonaktifkan akun, dan mengubah identitas kelas melalui browser. Siswa tidak melihat menu admin dan permintaan API admin dari peran lain ditolak 403.
+- Sesi pengguna dicabut saat peran/status/email berubah atau sandi diatur ulang. Akun nonaktif ditolak login; admin tidak dapat mengganti peran atau menonaktifkan dirinya sendiri. Sandinya tidak dikembalikan oleh endpoint daftar akun dan tidak dicatat dalam audit.
+- Admin tidak masuk daftar siswa untuk absensi/iuran. Surat kesehatan tetap ditolak untuk admin dan hanya tersedia bagi sekretaris. Hak mutasi kas tidak diberikan kepada admin.
+- Migrasi database versi awal diuji pada database terpisah: nomor ID dan catatan absensi tetap utuh, foreign key tetap mengarah ke users, integrity_check menghasilkan ok, backup dibuat, dan menjalankan migrasi lagi tidak menggandakan data/backup.
+- Pada viewport 390 px, daftar anggota menjadi kartu dengan peran, status, Edit, dan Atur sandi yang langsung terlihat. Tombol Edit diuji pada layar ini; halaman tidak melampaui lebar viewport.
+- Pengujian absensi memilih tanggal selain hari ini dan memuat ulang halaman. Pilihan tanggal disimpan dalam sessionStorage agar filter tetap konsisten tanpa menyimpan catatan pribadi di browser.
 
 Batas verifikasi: Chromium desktop/mobile, satu instance lokal, database demo; bukan pengujian penetrasi independen, beban besar, browser Safari/Firefox, atau lingkungan production. Backup/restore perlu dioperasikan sesuai petunjuk README pada host tujuan.

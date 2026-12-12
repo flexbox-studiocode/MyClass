@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import writeXlsxFile from "write-excel-file/node";
 import PDFDocument from "pdfkit";
+import { adminRouter, classInfo } from "./admin.js";
 import {
   db,
   all,
@@ -52,7 +53,9 @@ const publicUser = (u) => ({
   number: u.number,
 });
 const isDemo = () => !!get("SELECT * FROM settings WHERE key='demo'");
-app.get("/api/config", (req, res) => res.json({ demo: isDemo() }));
+app.get("/api/config", (req, res) =>
+  res.json({ demo: isDemo(), classInfo: classInfo() }),
+);
 app.use((req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   const token = req.headers.cookie
@@ -68,7 +71,7 @@ app.use((req, res, next) => {
     );
     if (s) {
       req.session = s;
-      req.user = get("SELECT * FROM users WHERE id=?", s.user_id);
+      req.user = get("SELECT * FROM users WHERE id=? AND active=1", s.user_id);
     }
   }
   if (
@@ -98,7 +101,7 @@ app.post("/api/login", (req, res) => {
   if (attempt && attempt.until > now && attempt.count >= 8)
     throw fail(429, "Terlalu banyak percobaan. Coba lagi dalam 15 menit.");
   const u = get("SELECT * FROM users WHERE email=?", b.email.toLowerCase());
-  if (!u || !passwordMatch(b.password, u.password)) {
+  if (!u || !u.active || !passwordMatch(b.password, u.password)) {
     run(
       "INSERT INTO login_attempts VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN until<? THEN 1 ELSE count+1 END,until=CASE WHEN until<? THEN excluded.until ELSE until END",
       key,
@@ -139,6 +142,8 @@ const roles =
     allowed.includes(req.user.role)
       ? next()
       : next(fail(403, "Peran Anda tidak memiliki akses ini."));
+app.use("/api/admin", adminRouter);
+app.get("/api/class", (req, res) => res.json(classInfo()));
 app.get("/api/me", (req, res) =>
   res.json({
     user: publicUser(req.user),
@@ -173,10 +178,16 @@ app.post("/api/password", (req, res) => {
   res.json({ ok: true });
 });
 app.get("/api/students", (req, res) =>
-  res.json(all("SELECT id,name,number FROM users ORDER BY number")),
+  res.json(
+    all(
+      "SELECT id,name,number FROM users WHERE role!='admin' AND active=1 ORDER BY number",
+    ),
+  ),
 );
 app.get("/api/dashboard", (req, res) => {
-  const total = get("SELECT count(*) n FROM users").n;
+  const total = get(
+    "SELECT count(*) n FROM users WHERE role!='admin' AND active=1",
+  ).n;
   const balance = get(
     "SELECT COALESCE(sum(CASE WHEN kind='masuk' THEN amount ELSE -amount END),0) n FROM ledger",
   ).n;
@@ -232,7 +243,12 @@ app.post("/api/attendance", roles("sekretaris"), (req, res) => {
     throw fail(400, "Siswa duplikat.");
   transaction(() => {
     for (const e of b.entries) {
-      if (!get("SELECT id FROM users WHERE id=?", e.user_id))
+      if (
+        !get(
+          "SELECT id FROM users WHERE id=? AND role!='admin' AND active=1",
+          e.user_id,
+        )
+      )
         throw fail(400, "Siswa tidak ditemukan.");
       const prev = get(
         "SELECT * FROM attendance WHERE user_id=? AND date=?",
@@ -379,7 +395,13 @@ app.post("/api/payments", roles("bendahara"), (req, res) => {
     .parse(req.body);
   transaction(() => {
     const p = get("SELECT * FROM periods WHERE id=?", b.period_id);
-    if (!p || !get("SELECT id FROM users WHERE id=?", b.user_id))
+    if (
+      !p ||
+      !get(
+        "SELECT id FROM users WHERE id=? AND role!='admin' AND active=1",
+        b.user_id,
+      )
+    )
       throw fail(400, "Siswa atau periode tidak valid.");
     const paid = get(
       "SELECT COALESCE(sum(amount),0) n FROM payments WHERE user_id=? AND period_id=?",
@@ -449,6 +471,13 @@ app.post("/api/duties", roles("sekretaris"), (req, res) => {
     .object({ day: z.number().int().min(1).max(5), user_id: id })
     .parse(req.body);
   transaction(() => {
+    if (
+      !get(
+        "SELECT id FROM users WHERE id=? AND role!='admin' AND active=1",
+        b.user_id,
+      )
+    )
+      throw fail(400, "Pilih anggota kelas yang aktif.");
     run("INSERT INTO duties(day,user_id) VALUES(?,?)", b.day, b.user_id);
     audit(req.user.id, "assign", "duty", b);
   });
@@ -516,6 +545,8 @@ app.post("/api/tasks", roles("ketua", "sekretaris"), (req, res) => {
   res.status(201).json({ ok: true });
 });
 app.post("/api/tasks/:id/check", (req, res) => {
+  if (req.user.role === "admin")
+    throw fail(403, "Admin BPH hanya memantau tugas kelas.");
   const b = z.object({ done: z.boolean() }).parse(req.body);
   const task = id.parse(Number(req.params.id));
   if (!get("SELECT id FROM tasks WHERE id=?", task))
@@ -575,7 +606,7 @@ for (const [resource, table, allowed] of [
     res.json({ ok: true });
   });
 }
-app.get("/api/audit", roles("ketua"), (req, res) =>
+app.get("/api/audit", roles("ketua", "admin"), (req, res) =>
   res.json(
     all(
       "SELECT a.id,a.action,a.entity,a.created,u.name FROM audit a LEFT JOIN users u ON u.id=a.actor ORDER BY a.id DESC LIMIT 200",
@@ -732,20 +763,18 @@ app.use((err, req, res, next) => {
           ? 409
           : err.status || 500;
   if (status === 500) console.error(err);
-  res
-    .status(status)
-    .json({
-      error:
-        err instanceof z.ZodError
-          ? "Data tidak valid. Periksa seluruh kolom."
-          : status === 409
-            ? "Data duplikat atau relasi tidak valid."
-            : err.code === "LIMIT_FILE_SIZE"
-              ? "Ukuran bukti maksimal 5 MB."
-              : status === 500
-                ? "Terjadi kesalahan server."
-                : err.message,
-    });
+  res.status(status).json({
+    error:
+      err instanceof z.ZodError
+        ? "Data tidak valid. Periksa seluruh kolom."
+        : status === 409
+          ? "Data duplikat atau relasi tidak valid."
+          : err.code === "LIMIT_FILE_SIZE"
+            ? "Ukuran bukti maksimal 5 MB."
+            : status === 500
+              ? "Terjadi kesalahan server."
+              : err.message,
+  });
 });
 const port = Number(process.env.PORT || 3000);
 app.listen(port, process.env.HOST || "127.0.0.1", () =>

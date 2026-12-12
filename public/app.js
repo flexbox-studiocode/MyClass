@@ -58,14 +58,26 @@ const badge = (text, color = "") =>
 const empty = (text) =>
   `<div class="empty">${esc(text || "Belum ada data. Mulai tambahkan aktivitas kelas.")}</div>`;
 let demo = false;
+let classData = {
+  class_name: "XII Merdeka",
+  school_name: "Ruang kelas kita",
+  school_year: "2026 / 2027",
+};
+const roleLabel = {
+  admin: "Admin BPH",
+  ketua: "Ketua kelas",
+  sekretaris: "Sekretaris",
+  bendahara: "Bendahara",
+  siswa: "Siswa",
+};
 let me,
   csrf,
   page = "dashboard",
   dayFilter = new Date().getDay(),
-  attendanceDate = today(),
+  attendanceDate = sessionStorage.getItem("mc-attendance-date") || today(),
   attendanceDraft = [],
   students = [],
-  dutyDate = today();
+  dutyDate = sessionStorage.getItem("mc-duty-date") || today();
 if (dayFilter < 1 || dayFilter > 5) dayFilter = 1;
 let toastTimer;
 function toast(message) {
@@ -99,7 +111,7 @@ function brand() {
   return '<div class="brand"><img src="/logo.svg" alt="Logo MyClass"><div>MyClass<small>RUANG KELAS KITA</small></div></div>';
 }
 const nav = [
-  ["dashboard", "dashboard", "Ringkasan"],
+  ["dashboard", "dashboard", "Beranda"],
   ["attendance", "attendance", "Absensi"],
   ["finance", "wallet", "Uang kas"],
   ["lessons", "calendar", "Jadwal pelajaran"],
@@ -107,11 +119,36 @@ const nav = [
   ["tasks", "tasks", "Tugas kelas"],
   ["announcements", "bell", "Pengumuman"],
   ["reports", "report", "Laporan"],
+  ["admin", "shield", "Admin BPH"],
   ["profile", "user", "Profil saya"],
 ];
+function visibleNav() {
+  return nav.filter(([key]) =>
+    key === "admin"
+      ? me.role === "admin"
+      : key === "reports"
+        ? ["sekretaris", "bendahara", "ketua"].includes(me.role)
+        : key === "attendance"
+          ? me.role !== "admin"
+          : true,
+  );
+}
+function navButton([key, i, label]) {
+  return `<button data-nav="${key}" ${key === page ? 'aria-current="page"' : ""}>${icon(i)}<span>${key === "attendance" && me.role === "siswa" ? "Absensi saya" : label}</span></button>`;
+}
 function shell() {
   $("#app").innerHTML =
-    `<div class="mobile-overlay"></div><aside class="sidebar">${brand()}<div class="class-chip"><span class="class-icon">${icon("calendar")}</span><div><b>Kelas XII · Merdeka</b><small>Tahun ajaran 2026 / 2027</small></div></div><div class="nav-caption">Ruang kelas</div><nav>${nav.map(([key, i, label]) => `<button data-nav="${key}">${icon(i)}${label}</button>`).join("")}</nav><div class="sidebar-bottom"><div class="sidebar-note"><strong>Satu kelas, satu cerita.</strong><br>Hal kecil yang tertata, bikin belajar lebih bermakna.</div><button class="logout" id="logout">${icon("logout")}Keluar akun</button></div></aside><div class="workspace"><header class="topbar"><button class="menu-toggle" aria-label="Buka navigasi">${icon("menu")}</button><div class="breadcrumb">Ruang kelas <span>/</span> <strong id="crumb">Ringkasan</strong></div><div class="top-right"><span class="date-top">${new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date())}</span><div class="account"><div class="avatar">${esc(initials(me.name))}</div><div><strong>${esc(me.name)}</strong><small>${esc(me.role)}</small></div></div></div></header><main id="main"></main></div>`;
+    `<div class="mobile-overlay"></div><aside class="sidebar">${brand()}<div class="workspace-label">WORKSPACE KELAS</div><div class="class-chip"><span class="class-icon">${icon("calendar")}</span><div><b>${esc(classData.class_name)}</b><small>${esc(classData.school_year)}</small></div></div><nav aria-label="Navigasi utama"><div class="nav-caption">Aktivitas kelas</div>${visibleNav()
+      .filter(([key]) => !["reports", "admin", "profile"].includes(key))
+      .map(navButton)
+      .join(
+        "",
+      )}<div class="nav-caption nav-secondary">Pengelolaan</div>${visibleNav()
+      .filter(([key]) => ["reports", "admin", "profile"].includes(key))
+      .map(navButton)
+      .join(
+        "",
+      )}</nav><div class="sidebar-bottom"><div class="sidebar-note"><span class="note-spark">${icon("shield")}</span><strong>Ruang kelas kita.</strong><p>Satu tempat untuk belajar<br>dan tumbuh bersama.</p>${demo ? '<span class="demo-label">DATA DEMO FIKTIF</span>' : `<span>${esc(classData.school_name)}</span>`}</div><button class="logout" id="logout">${icon("logout")}Keluar akun</button></div></aside><div class="workspace"><header class="topbar"><button class="menu-toggle" aria-label="Buka navigasi" aria-expanded="false">${icon("menu")}</button><div class="breadcrumb"><span class="breadcrumb-home">${icon("dashboard")}</span><span>/</span><strong id="crumb">Beranda</strong></div><div class="top-right"><span class="date-top">${icon("calendar")}${new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(new Date())}</span><button class="account" id="account-button" aria-label="Buka profil saya"><div class="avatar">${esc(initials(me.name))}</div><div><strong>${esc(me.name)}</strong><small>${roleLabel[me.role]}</small></div><span class="account-chevron">⌄</span></button></div></header><main id="main"></main></div>`;
   $$("[data-nav]").forEach((b) => (b.onclick = () => navigate(b.dataset.nav)));
   $("#logout").onclick = async () => {
     try {
@@ -121,26 +158,37 @@ function shell() {
       toast(e.message);
     }
   };
-  if (demo)
-    $(".class-chip small").textContent = "Data demo fiktif · 2026 / 2027";
+  $("#account-button").onclick = () => navigate("profile");
   $(".menu-toggle").onclick = () => {
     $(".sidebar").classList.toggle("open");
     $(".mobile-overlay").classList.toggle("visible");
+    $(".menu-toggle").setAttribute(
+      "aria-expanded",
+      String($(".sidebar").classList.contains("open")),
+    );
   };
   $(".mobile-overlay").onclick = () => {
     $(".sidebar").classList.remove("open");
     $(".mobile-overlay").classList.remove("visible");
+    $(".menu-toggle").setAttribute("aria-expanded", "false");
   };
 }
 async function navigate(next) {
+  if (!visibleNav().some(([key]) => key === next)) {
+    next = "dashboard";
+  }
   page = next;
   location.hash = next;
-  $$("[data-nav]").forEach((b) =>
-    b.classList.toggle("active", b.dataset.nav === page),
-  );
+  $$("[data-nav]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.nav === page);
+    if (b.dataset.nav === page) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  });
   $("#crumb").textContent = nav.find((x) => x[0] === page)?.[2] || "Ringkasan";
   $(".sidebar").classList.remove("open");
   $(".mobile-overlay").classList.remove("visible");
+  $(".menu-toggle").setAttribute("aria-expanded", "false");
+  window.scrollTo({ top: 0, behavior: "instant" });
   $("#main").innerHTML = '<div class="loading">Menyiapkan ruang kelas…</div>';
   try {
     await (
@@ -154,6 +202,7 @@ async function navigate(next) {
         announcements,
         reports,
         profile,
+        admin,
       }[page] || dashboard
     )();
     bindNavigation();
@@ -163,7 +212,14 @@ async function navigate(next) {
   }
 }
 function bindNavigation() {
-  $$("[data-go]").forEach((b) => (b.onclick = () => navigate(b.dataset.go)));
+  $$("[data-go]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        if (b.dataset.go === "admin")
+          adminSection = b.dataset.adminSection || "members";
+        navigate(b.dataset.go);
+      }),
+  );
 }
 function heading(title, description, actions = "") {
   return `<div class="page-heading"><div><div class="eyebrow">MyClass / ${esc(nav.find((x) => x[0] === page)?.[2] || "Ruang kelas")}</div><h1>${esc(title)}</h1><p class="subtitle">${esc(description)}</p></div>${actions}</div>`;
@@ -172,54 +228,22 @@ function card(title, sub, body, more = "") {
   return `<section class="card"><div class="card-head"><div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ""}</div>${more}</div><div class="card-body">${body}</div></section>`;
 }
 function footer() {
-  return `<footer class="footer"><span>MyClass · Organize. Connect. Grow.</span><span>Ruang bersama untuk tumbuh bersama.</span></footer>`;
+  return `<footer class="footer"><span><img src="/logo.svg" alt="" width="18" height="18">MyClass <span class="footer-dot">·</span> Ruang kelas kita.</span><span>${demo ? "Data demo fiktif" : esc(classData.school_name)}</span></footer>`;
 }
 function stat(label, value, note, i) {
   return `<article class="stat"><div class="stat-top">${label}<span class="stat-icon">${icon(i)}</span></div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></article>`;
 }
-async function dashboard() {
-  const [d, l, t, a, p] = await Promise.all([
-    api("/dashboard"),
-    api("/lessons"),
-    api("/tasks"),
-    api("/announcements"),
-    api("/duties?date=" + today()),
-  ]);
-  const currentDay = new Date(today() + "T12:00:00").getDay(),
-    day = days[currentDay] ? currentDay : 1,
-    ls = l.filter((x) => x.day === day),
-    pending = t.filter((x) => !x.done),
-    dp = p.duties.filter((x) => x.day === currentDay);
-  const present = d.attendance.find((x) => x.status === "Hadir")?.total || 0,
-    total = d.attendance.reduce((s, x) => s + x.total, 0);
-  $("#main").innerHTML =
-    heading(
-      `Halo, ${me.name.split(" ")[0]}!`,
-      "Semua cerita kelas, dalam satu ruang.",
-      `<button class="btn" data-go="reports">${icon("download")}Unduh laporan</button>`,
-    ) +
-    `<section class="hero"><div><div class="eyebrow">Ruang untuk tumbuh bersama</div><h2>Kelas kompak,<br>hari jadi lebih tertata.</h2><p>Mulai dari hadir tepat waktu, berbagi tanggung jawab, sampai merayakan progres kecil kita.</p><button class="btn primary" data-go="${me.role === "sekretaris" ? "attendance" : "tasks"}">${me.role === "sekretaris" ? "Isi absensi hari ini" : "Lihat tugas kelas"} ${icon("arrow")}</button></div>${art()}</section><div class="stats">${stat("Kehadiran hari ini", total ? Math.round((present / total) * 100) + "%" : "—", total ? `<b>${present} hadir</b> dari ${total} catatan` : "Absensi hari ini belum diisi", "attendance")}${stat("Saldo kas kelas", rupiah(d.balance), "Dana bersama, tercatat terbuka", "wallet")}${stat("Tugas mendatang", String(d.tasks), `${pending.length} tugas pribadi belum selesai`, "tasks")}${stat("Anggota kelas", String(d.total), "Bersama pengurus dan anggota", "user")}</div><div class="grid-main"><div class="stack">${card("Jadwal pelajaran", `${days[day]} · Siapkan semangat belajarmu`, ls.length ? ls.map((x, i) => `<div class="lesson-row"><div class="lesson-time">${esc(x.start)}<br>${esc(x.end)}</div><div class="lesson-marker"></div><div><div class="lesson-title">${esc(x.subject)}</div><div class="lesson-meta">${esc(x.teacher)} · ${esc(x.supplies)}</div></div>${badge(i === 0 ? "Mulai pagi" : "Berikutnya")}</div>`).join("") : empty(), '<button class="text-link" data-go="lessons">Lihat semua →</button>')}${card(
-      "Tugas terdekat",
-      "Sedikit demi sedikit, selesai juga.",
-      pending
-        .slice(0, 3)
-        .map((x) => taskRow(x))
-        .join("") || empty("Semua tugas pribadi sudah selesai."),
-      '<button class="text-link" data-go="tasks">Semua tugas →</button>',
-    )}</div><div class="stack">${card("Papan pengumuman", "Informasi penting untuk kita semua", a[0] ? `<div class="notice">${badge(a[0].pinned ? "Disematkan" : "Info kelas", "amber")}<h3>${esc(a[0].title)}</h3><p>${esc(a[0].body)}</p><div class="notice-foot">${esc(a[0].author_name)} · Pengurus kelas</div></div>` : empty(), '<button class="text-link" data-go="announcements">Lihat →</button>')}${card("Tim piket hari ini", "Kelas bersih, pikiran jernih.", `<div class="duty-avatars">${dp.map((x) => `<div class="duty-person"><span class="avatar">${esc(initials(x.name))}</span>${esc(x.name.split(" ")[0])}</div>`).join("") || '<span class="hint">Tidak ada jadwal piket hari ini.</span>'}</div><p class="hint">Sapu lantai, rapikan meja, dan tinggalkan kelas senyaman saat kita datang.</p><button class="btn" data-go="duties">Cek jadwal piket ${icon("arrow")}</button>`)}</div></div>${footer()}`;
-  bindTaskChecks();
-}
 function art() {
-  return (
-    '<div class="hero-art" aria-hidden="true"><div class="art-orbit"></div><div class="art-dot"></div><div class="art-book"></div><div class="art-check">' +
-    icon("check") +
-    "</div></div>"
-  );
+  return '<img class="hero-illustration" src="/classroom.svg" alt="Ilustrasi buku pelajaran dan kalender kelas">';
 }
 function taskRow(x) {
   return `<div class="task-row ${x.done ? "done" : ""}"><input type="checkbox" data-task="${x.id}" aria-label="Selesaikan ${esc(x.title)}" ${x.done ? "checked" : ""}><div class="task-info"><div class="lesson-title">${esc(x.title)}</div><div class="lesson-meta">${esc(x.subject)} · ${esc(x.type)}</div></div>${badge(pretty(x.deadline), "amber")}</div>`;
 }
 function bindTaskChecks() {
+  if (me.role === "admin") {
+    $$("[data-task]").forEach((c) => (c.disabled = true));
+    return;
+  }
   $$("[data-task]").forEach(
     (c) =>
       (c.onchange = async () => {
@@ -245,7 +269,7 @@ async function login() {
     })
     .catch(() => {});
   $("#app").innerHTML =
-    `<div class="login"><section class="login-story">${brand()}<div><span class="eyebrow">Lebih dekat. Lebih teratur.</span><h1>Tempat semua<br>cerita kelas<br>bertemu.</h1><p>Satu ruang untuk kehadiran, tanggung jawab, dan hal-hal baik yang kita bangun bersama.</p>${art()}</div><footer>MyClass · Organize. Connect. Grow.</footer></section><section class="login-form"><div class="login-box"><div class="eyebrow">Selamat datang kembali</div><h2>Masuk ke ruang kelas.</h2><p class="subtitle">Gunakan akun yang diberikan pengurus kelas.</p><form id="login-form"><label>Email<input type="email" name="email" placeholder="nama@kelas.sch.id" autocomplete="username" required></label><label>Kata sandi<input type="password" name="password" placeholder="Masukkan kata sandi" autocomplete="current-password" required></label><div id="login-error" role="alert"></div><button class="btn primary" type="submit">Masuk ke MyClass ${icon("arrow")}</button></form><div class="demo-logins"><p><b>Menjelajahi data demo?</b><br>Akun berikut hanya untuk database demo fiktif.</p><div class="demo-buttons">${["sekretaris", "bendahara", "ketua", "siswa"].map((x) => `<button data-demo="${x}">${x[0].toUpperCase() + x.slice(1)}</button>`).join("")}</div><p class="hint">Sandi demo: MyClassDemo!2026</p></div></div></section></div>`;
+    `<div class="login"><section class="login-story">${brand()}<div><span class="eyebrow">Lebih dekat. Lebih teratur.</span><h1>Kelas kompak.<br>Semua lebih<br>mudah.</h1><p>Absensi, uang kas, jadwal, dan tugas. Semuanya tertata dalam satu ruang kelas.</p>${art()}</div><footer>MyClass · Organize. Connect. Grow.</footer></section><section class="login-form"><div class="login-box"><div class="eyebrow">Selamat datang kembali</div><h2>Masuk ke MyClass</h2><p class="subtitle">Gunakan akun yang diberikan admin BPH kelasmu.</p><form id="login-form"><label>Email<input type="email" name="email" placeholder="nama@kelas.sch.id" autocomplete="username" required></label><label>Kata sandi<input type="password" name="password" placeholder="Masukkan kata sandi" autocomplete="current-password" required></label><div id="login-error" role="alert"></div><button class="btn primary" type="submit">Masuk ke MyClass ${icon("arrow")}</button></form><div class="demo-logins"><p><b>Coba MyClass sesuai peranmu</b><br>Pilih peran untuk mengisi akun demo secara otomatis.</p><div class="demo-buttons">${["admin", "sekretaris", "bendahara", "ketua", "siswa"].map((x) => `<button data-demo="${x}">${roleLabel[x]}</button>`).join("")}</div><p class="hint">Sandi demo: MyClassDemo!2026</p></div></div></section></div>`;
   $$("[data-demo]").forEach(
     (b) =>
       (b.onclick = () => {
@@ -264,7 +288,10 @@ async function login() {
       );
       me = b.user;
       csrf = b.csrf;
-      students = await api("/students");
+      [students, classData] = await Promise.all([
+        api("/students"),
+        api("/class"),
+      ]);
       shell();
       await navigate("dashboard");
     } catch (err) {
@@ -308,9 +335,9 @@ async function attendance() {
   });
   $("#main").innerHTML =
     heading(
-      "Setiap kehadiran berarti.",
+      "Absensi kelas",
       official
-        ? "Isi absensi dalam satu layar. Semua siswa dimulai dengan status Hadir."
+        ? "Pilih tanggal, ubah siswa yang tidak hadir, lalu simpan."
         : "Lihat catatan dan rekap kehadiran pribadi Anda.",
       official
         ? '<button class="btn primary" id="save-attendance">' +
@@ -322,6 +349,7 @@ async function attendance() {
   $("#attendance-date").onchange = (e) => {
     if (e.target.value) {
       attendanceDate = e.target.value;
+      sessionStorage.setItem("mc-attendance-date", attendanceDate);
       navigate("attendance");
     }
   };
@@ -402,7 +430,7 @@ async function finance() {
       .reduce((s, x) => s + x.amount, 0);
   $("#main").innerHTML =
     heading(
-      "Kas terbuka, kelas percaya.",
+      "Uang kas",
       "Setiap rupiah punya cerita. Catat dan pantau dana bersama.",
       can
         ? '<button class="btn primary" id="new-transaction">' +
@@ -470,6 +498,13 @@ async function finance() {
   calc();
   $("#calc-total").oninput = calc;
   $("#calc-count").oninput = calc;
+  if (me.role === "admin") {
+    const container = $("#payment-list").closest(".card");
+    container.querySelector("h2").textContent = "Pengelolaan iuran";
+    $("#payment-list").previousElementSibling.remove();
+    $("#payment-list").innerHTML =
+      '<div class="empty">Iuran anggota dikelola oleh bendahara.<br>Admin BPH dapat memantau saldo dan nota di buku kas.</div>';
+  }
   if (can) {
     $("#new-transaction").onclick = () => openTransaction();
     $("#new-period").onclick = () =>
@@ -531,7 +566,7 @@ function openTransaction() {
   );
 }
 function field(name, label, type = "text", value = "", required = true) {
-  return `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${required ? "required" : ""} ${type === "number" ? 'min="1" max="1000000000" step="1"' : ""} ${type === "text" ? 'maxlength="200"' : ""}></label>`;
+  return `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${required ? "required" : ""} ${type === "number" ? 'min="1" max="1000000000" step="1"' : ""} ${type === "text" ? 'maxlength="200"' : ""} ${type === "password" && name === "password" ? 'minlength="12" maxlength="200" autocomplete="new-password"' : ""}></label>`;
 }
 function selectField(name, label, options) {
   return `<label>${label}<select name="${name}" required>${options.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select></label>`;
@@ -598,7 +633,7 @@ async function lessons() {
     can = me.role === "sekretaris";
   $("#main").innerHTML =
     heading(
-      "Ritme belajar kita.",
+      "Jadwal pelajaran",
       "Jadwal pelajaran dan perlengkapan, siap sebelum bel berbunyi.",
       can
         ? '<button class="btn primary" id="new-lesson">' +
@@ -648,7 +683,7 @@ async function duties() {
     can = me.role === "sekretaris";
   $("#main").innerHTML =
     heading(
-      "Bersih itu kerja bersama.",
+      "Jadwal piket",
       "Pembagian piket bergilir dan ceklis kebersihan harian.",
       can
         ? '<button class="btn primary" id="new-duty">' +
@@ -675,6 +710,7 @@ async function duties() {
   $("#duty-date").onchange = (e) => {
     if (e.target.value) {
       dutyDate = e.target.value;
+      sessionStorage.setItem("mc-duty-date", dutyDate);
       navigate("duties");
     }
   };
@@ -719,7 +755,7 @@ async function tasks() {
     can = ["ketua", "sekretaris"].includes(me.role);
   $("#main").innerHTML =
     heading(
-      "Satu per satu, jadi selesai.",
+      "Tugas kelas",
       "Catat tenggat bersama. Simpan progres tugas untuk diri sendiri.",
       can
         ? '<button class="btn primary" id="new-task">' +
@@ -763,7 +799,7 @@ async function announcements() {
     can = me.role === "ketua";
   $("#main").innerHTML =
     heading(
-      "Kabar dari ruang kelas.",
+      "Pengumuman kelas",
       "Kesepakatan, pengingat, dan informasi penting tetap mudah ditemukan.",
       can
         ? '<button class="btn primary" id="new-announcement">' +
@@ -790,7 +826,7 @@ async function reports() {
   const start = today().slice(0, 7) + "-01";
   $("#main").innerHTML =
     heading(
-      "Rekap rapi, siap dibagikan.",
+      "Laporan kelas",
       "Pilih rentang waktu mingguan, bulanan, atau semester sesuai kebutuhan.",
     ) +
     `<div class="info-strip">Laporan absensi tidak menyertakan catatan atau surat kesehatan. Laporan kas tidak menyertakan identitas pembayar dan tunggakan pribadi.</div>${
@@ -910,6 +946,8 @@ async function reports() {
 }
 async function profile() {
   const descriptions = {
+    admin:
+      "Kelola akun anggota, pembagian peran, identitas kelas, dan pantau aktivitas pengurus melalui menu Admin BPH.",
     sekretaris:
       "Kelola absensi, surat izin, jadwal pelajaran, dan piket. Ekspor laporan absensi.",
     bendahara:
@@ -921,10 +959,10 @@ async function profile() {
   };
   $("#main").innerHTML =
     heading(
-      "Akun dan ruang tanggung jawab.",
+      "Profil saya",
       "Hak akses menjaga informasi kelas tetap pada tempatnya.",
     ) +
-    `<section class="card profile"><div class="avatar">${esc(initials(me.name))}</div><dl><div><dt>Nama lengkap</dt><dd>${esc(me.name)}</dd></div><div><dt>Email</dt><dd>${esc(me.email)}</dd></div><div><dt>Peran</dt><dd>${badge(me.role)}</dd></div><div><dt>Hak akses</dt><dd><p class="hint">${descriptions[me.role]}</p></dd></div></dl><button class="btn" id="change-password">${icon("shield")}Ubah kata sandi</button></section>${footer()}`;
+    `<section class="card profile"><div class="avatar">${esc(initials(me.name))}</div><dl><div><dt>Nama lengkap</dt><dd>${esc(me.name)}</dd></div><div><dt>Email</dt><dd>${esc(me.email)}</dd></div><div><dt>Peran</dt><dd>${badge(roleLabel[me.role])}</dd></div><div><dt>Hak akses</dt><dd><p class="hint">${descriptions[me.role]}</p></dd></div></dl><button class="btn" id="change-password">${icon("shield")}Ubah kata sandi</button></section>${footer()}`;
   $("#change-password").onclick = () =>
     formModal(
       "Ubah kata sandi",
@@ -943,7 +981,10 @@ async function init() {
     const b = await api("/me");
     me = b.user;
     csrf = b.csrf;
-    students = await api("/students");
+    [students, classData] = await Promise.all([
+      api("/students"),
+      api("/class"),
+    ]);
     shell();
     await navigate(
       nav.some((x) => x[0] === location.hash.slice(1))

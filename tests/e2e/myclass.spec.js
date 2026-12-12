@@ -5,6 +5,113 @@ async function login(page, role) {
   await page.getByRole("button", { name: "Masuk ke MyClass" }).click();
   await expect(page.getByRole("heading", { name: /Halo,/ })).toBeVisible();
 }
+
+test("admin BPH membuat akun, mengatur peran dan sandi, menonaktifkan akun, dan menyimpan identitas kelas", async ({
+  page,
+}) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/");
+  await expect(page.getByRole("img", { name: "Logo MyClass" })).toBeVisible();
+  await page.screenshot({
+    path: "test-results/login-redesign.png",
+    fullPage: true,
+  });
+  await login(page, "admin");
+  await expect(page.locator("nav [data-nav=admin]")).toBeVisible();
+  await expect(page.locator("nav [data-nav=attendance]")).toHaveCount(0);
+  await page.screenshot({
+    path: "test-results/dashboard-admin.png",
+    fullPage: true,
+  });
+  await page.locator("nav [data-nav=admin]").click();
+  await page.getByRole("button", { name: "Tambah akun" }).click();
+  await page.locator("#modal [name=name]").fill("Naufal Fiktif");
+  await page.locator("#modal [name=email]").fill("naufal@myclass.demo");
+  await page.locator("#modal [name=number]").fill("25");
+  await page.locator("#modal [name=password]").fill("SandiFiktif!2026");
+  await page.locator("#modal-form button[type=submit]").click();
+  const row = page
+    .locator("#member-rows tr")
+    .filter({ hasText: "naufal@myclass.demo" });
+  await expect(row).toContainText("Siswa");
+  await row.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.locator("#modal [name=role]").selectOption("sekretaris");
+  await page.locator("#modal-form button[type=submit]").click();
+  await expect(row).toContainText("Sekretaris");
+  await row.getByRole("button", { name: "Atur sandi" }).click();
+  await page.locator("#modal [name=password]").fill("SandiFiktifBaru!2026");
+  await page.locator("#modal-form button[type=submit]").click();
+  await expect(page.locator("#modal")).not.toBeVisible();
+  await row.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Akun aktif", { exact: true }).uncheck();
+  await page.locator("#modal-form button[type=submit]").click();
+  await expect(row).toContainText("Nonaktif");
+  await page.locator("#member-search").fill("Naufal");
+  await expect(page.locator("#member-rows tr")).toHaveCount(1);
+  await page.locator("#member-search").fill("");
+  await page.screenshot({
+    path: "test-results/admin-members-desktop.png",
+    fullPage: true,
+    style: "#toast{visibility:hidden}",
+  });
+  await page.locator("[data-admin-tab=settings]").click();
+  await page.locator("[name=class_name]").fill("XII Merdeka Bersama");
+  await page.locator("[name=school_name]").fill("SMA Nusantara Fiktif");
+  await page.getByRole("button", { name: "Simpan identitas" }).click();
+  await expect(page.locator(".class-chip")).toContainText(
+    "XII Merdeka Bersama",
+  );
+  await page.locator("[data-admin-tab=audit]").click();
+  await expect(page.locator("#admin-panel")).toContainText(
+    "Mengatur ulang sandi",
+  );
+  await expect(page.locator("#admin-panel")).toContainText(
+    "Memperbarui identitas kelas",
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("[data-admin-tab=members]").click();
+  await expect(page.locator("#member-rows")).toContainText("Naufal Fiktif");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
+  await page.screenshot({
+    path: "test-results/admin-members-mobile.png",
+    fullPage: true,
+    style: "#toast{visibility:hidden}",
+  });
+  await page
+    .locator("#member-rows tr")
+    .filter({ hasText: "naufal@myclass.demo" })
+    .getByRole("button", { name: "Edit", exact: true })
+    .click();
+  await expect(page.locator("#modal [name=name]")).toHaveValue("Naufal Fiktif");
+  await page.getByRole("button", { name: "Batal", exact: true }).click();
+  const ownRow = page
+    .locator("#member-rows tr")
+    .filter({ hasText: "admin@myclass.demo" });
+  await ownRow.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.locator("#modal [name=email]").fill("admin-bph@myclass.demo");
+  await page.locator("#modal-form button[type=submit]").click();
+  await expect(page.locator("#modal")).not.toBeVisible();
+  await expect(page.locator("#login-form")).toBeVisible();
+  await page.locator("#login-form [name=email]").fill("admin-bph@myclass.demo");
+  await page.locator("#login-form [name=password]").fill("MyClassDemo!2026");
+  await page.getByRole("button", { name: "Masuk ke MyClass" }).click();
+  await expect(page.locator("main h1")).toContainText("Halo, Admin!");
+  await page.getByRole("button", { name: "Buka navigasi" }).click();
+  await page.getByRole("button", { name: "Keluar akun" }).click();
+  await page.locator("[data-demo=siswa]").click();
+  await page.getByRole("button", { name: "Masuk ke MyClass" }).click();
+  await expect(page.locator("nav [data-nav=admin]")).toHaveCount(0);
+  await expect(page.locator(".class-chip")).toContainText(
+    "XII Merdeka Bersama",
+  );
+  expect(errors).toEqual([]);
+});
 test("sekretaris mengisi absensi, memuat ulang data, mengunduh laporan dan membuka semua halaman", async ({
   page,
 }) => {
@@ -57,16 +164,14 @@ test("bendahara mencatat nota dan pembayaran, siswa melihat transparansi tanpa d
     .getByRole("textbox", { name: "Keterangan publik" })
     .fill("Spidol papan kelas");
   await page.locator("[name=amount]").fill("15000");
-  await page
-    .locator("[name=receipt]")
-    .setInputFiles({
-      name: "nota.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=",
-        "base64",
-      ),
-    });
+  await page.locator("[name=receipt]").setInputFiles({
+    name: "nota.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=",
+      "base64",
+    ),
+  });
   await page.locator("#modal-form button[type=submit]").click();
   await expect(page.locator("#ledger-rows")).toContainText(
     "Spidol papan kelas",
