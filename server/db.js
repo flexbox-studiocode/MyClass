@@ -30,6 +30,8 @@ CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit BEGIN SELECT
 CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT,'Audit tidak dapat dihapus'); END;
 CREATE TABLE IF NOT EXISTS approvals(id INTEGER PRIMARY KEY, start TEXT NOT NULL, end TEXT NOT NULL, type TEXT NOT NULL, actor INTEGER NOT NULL REFERENCES users(id), created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS import_jobs(id TEXT PRIMARY KEY, actor INTEGER NOT NULL REFERENCES users(id), session_token TEXT NOT NULL, kind TEXT NOT NULL, rows TEXT NOT NULL, digest TEXT NOT NULL, expires INTEGER NOT NULL, consumed INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS imported_rows(kind TEXT NOT NULL, fingerprint TEXT NOT NULL, job_id TEXT NOT NULL REFERENCES import_jobs(id), PRIMARY KEY(kind,fingerprint));
 `);
 // Rebuild only the users table: old databases have a four-role CHECK constraint.
 // IDs and related records remain intact. Foreign keys are checked before commit.

@@ -40,6 +40,8 @@ const icons = {
   plus: "M12 5v14 M5 12h14",
   check: "M5 12l4 4L19 6",
   download: "M12 3v12 M7 10l5 5 5-5 M4 17v4h16v-4",
+  upload: "M12 16V3 M7 8l5-5 5 5 M4 17v4h16v-4",
+  exchange: "M3 7h16m-4-4 4 4-4 4 M21 17H5m4-4-4 4 4 4",
   menu: "M3 6h18 M3 12h18 M3 18h18",
   close: "M6 6l12 12 M6 18L18 6",
   trash: "M3 6h18 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7",
@@ -108,7 +110,7 @@ async function api(url, options = {}) {
 const post = (url, body) =>
   api(url, { method: "POST", body: JSON.stringify(body) });
 function brand() {
-  return '<div class="brand"><img src="/logo.svg" alt="Logo MyClass"><div>MyClass<small>RUANG KELAS KITA</small></div></div>';
+  return '<a href="#dashboard" class="brand" aria-label="Beranda MyClass"><img src="/logo.svg" alt="Logo MyClass"><div>MyClass<small>RUANG KELAS KITA</small></div></a>';
 }
 const nav = [
   ["dashboard", "dashboard", "Beranda"],
@@ -119,6 +121,7 @@ const nav = [
   ["tasks", "tasks", "Tugas kelas"],
   ["announcements", "bell", "Pengumuman"],
   ["reports", "report", "Laporan"],
+  ["data", "exchange", "Impor & ekspor"],
   ["admin", "shield", "Admin BPH"],
   ["profile", "user", "Profil saya"],
 ];
@@ -139,16 +142,16 @@ function navButton([key, i, label]) {
 function shell() {
   $("#app").innerHTML =
     `<div class="mobile-overlay"></div><aside class="sidebar">${brand()}<div class="workspace-label">WORKSPACE KELAS</div><div class="class-chip"><span class="class-icon">${icon("calendar")}</span><div><b>${esc(classData.class_name)}</b><small>${esc(classData.school_year)}</small></div></div><nav aria-label="Navigasi utama"><div class="nav-caption">Aktivitas kelas</div>${visibleNav()
-      .filter(([key]) => !["reports", "admin", "profile"].includes(key))
+      .filter(([key]) => !["reports", "data", "admin", "profile"].includes(key))
       .map(navButton)
       .join(
         "",
       )}<div class="nav-caption nav-secondary">Pengelolaan</div>${visibleNav()
-      .filter(([key]) => ["reports", "admin", "profile"].includes(key))
+      .filter(([key]) => ["reports", "data", "admin", "profile"].includes(key))
       .map(navButton)
       .join(
         "",
-      )}</nav><div class="sidebar-bottom"><div class="sidebar-note"><span class="note-spark">${icon("shield")}</span><strong>Ruang kelas kita.</strong><p>Satu tempat untuk belajar<br>dan tumbuh bersama.</p>${demo ? '<span class="demo-label">DATA DEMO FIKTIF</span>' : `<span>${esc(classData.school_name)}</span>`}</div><button class="logout" id="logout">${icon("logout")}Keluar akun</button></div></aside><div class="workspace"><header class="topbar"><button class="menu-toggle" aria-label="Buka navigasi" aria-expanded="false">${icon("menu")}</button><div class="breadcrumb"><span class="breadcrumb-home">${icon("dashboard")}</span><span>/</span><strong id="crumb">Beranda</strong></div><div class="top-right"><span class="date-top">${icon("calendar")}${new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(new Date())}</span><button class="account" id="account-button" aria-label="Buka profil saya"><div class="avatar">${esc(initials(me.name))}</div><div><strong>${esc(me.name)}</strong><small>${roleLabel[me.role]}</small></div><span class="account-chevron">⌄</span></button></div></header><main id="main"></main></div>`;
+      )}</nav><div class="sidebar-bottom"><div class="sidebar-note"><span class="note-spark">${icon("shield")}</span><strong>Ruang kelas kita.</strong><p>Satu tempat untuk belajar<br>dan tumbuh bersama.</p>${demo ? '<span class="demo-label">DATA DEMO FIKTIF</span>' : `<span>${esc(classData.school_name)}</span>`}</div><button class="logout" id="logout">${icon("logout")}Keluar akun</button></div></aside><div class="workspace"><header class="topbar"><button class="menu-toggle" aria-label="Buka navigasi" aria-expanded="false">${icon("menu")}</button><button class="topbar-home" id="home-logo" aria-label="Buka beranda MyClass"><img src="/logo.svg" alt=""><span>MyClass</span></button><div class="breadcrumb"><span class="breadcrumb-home">${icon("dashboard")}</span><span>/</span><strong id="crumb">Beranda</strong></div><div class="top-right"><span class="date-top">${icon("calendar")}${new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(new Date())}</span><button class="account" id="account-button" aria-label="Buka profil saya"><div class="avatar">${esc(initials(me.name))}</div><div><strong>${esc(me.name)}</strong><small>${roleLabel[me.role]}</small></div><span class="account-chevron">⌄</span></button></div></header><main id="main"></main></div>`;
   $$("[data-nav]").forEach((b) => (b.onclick = () => navigate(b.dataset.nav)));
   $("#logout").onclick = async () => {
     try {
@@ -159,6 +162,7 @@ function shell() {
     }
   };
   $("#account-button").onclick = () => navigate("profile");
+  $("#home-logo").onclick = () => navigate("dashboard");
   $(".menu-toggle").onclick = () => {
     $(".sidebar").classList.toggle("open");
     $(".mobile-overlay").classList.toggle("visible");
@@ -203,6 +207,7 @@ async function navigate(next) {
         reports,
         profile,
         admin,
+        data: dataCenter,
       }[page] || dashboard
     )();
     bindNavigation();
@@ -212,6 +217,14 @@ async function navigate(next) {
   }
 }
 function bindNavigation() {
+  $$("[data-open-transfer]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        transferKind = b.dataset.openTransfer;
+        transferMode = b.dataset.transferMode;
+        navigate("data");
+      }),
+  );
   $$("[data-go]").forEach(
     (b) =>
       (b.onclick = () => {
@@ -222,7 +235,29 @@ function bindNavigation() {
   );
 }
 function heading(title, description, actions = "") {
-  return `<div class="page-heading"><div><div class="eyebrow">MyClass / ${esc(nav.find((x) => x[0] === page)?.[2] || "Ruang kelas")}</div><h1>${esc(title)}</h1><p class="subtitle">${esc(description)}</p></div>${actions}</div>`;
+  const dataset = {
+    attendance: "absensi",
+    finance: "kas",
+    lessons: "pelajaran",
+    duties: "piket",
+    tasks: "tugas",
+    announcements: "pengumuman",
+    admin: "anggota",
+  }[page];
+  const importRoles = {
+    absensi: ["sekretaris"],
+    kas: ["bendahara"],
+    pelajaran: ["sekretaris"],
+    piket: ["sekretaris"],
+    tugas: ["ketua", "sekretaris"],
+    pengumuman: ["ketua"],
+    anggota: ["admin"],
+  };
+  const canImport = dataset && importRoles[dataset].includes(me.role);
+  const transferButton = dataset
+    ? `<button class="btn transfer-context-button" data-open-transfer="${dataset}" data-transfer-mode="${canImport ? "import" : "export"}">${icon(canImport ? "exchange" : "download")}${canImport ? "Impor / ekspor" : "Ekspor"}</button>`
+    : "";
+  return `<div class="page-heading"><div><div class="eyebrow">MyClass / ${esc(nav.find((x) => x[0] === page)?.[2] || "Ruang kelas")}</div><h1>${esc(title)}</h1><p class="subtitle">${esc(description)}</p></div><div class="heading-actions">${transferButton}${actions}</div></div>`;
 }
 function card(title, sub, body, more = "") {
   return `<section class="card"><div class="card-head"><div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ""}</div>${more}</div><div class="card-body">${body}</div></section>`;

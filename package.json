@@ -12,20 +12,22 @@
     "seed": "node --env-file-if-exists=.env server/seed.js",
     "seed:admin": "node --env-file-if-exists=.env server/seed-admin.js",
     "user": "node --env-file-if-exists=.env server/user.js",
-    "test": "node --test --test-concurrency=1 tests/api.test.js tests/migration.test.js",
+    "test": "node --test --test-concurrency=1 tests/api.test.js tests/migration.test.js tests/transfers.test.js",
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "csv-parse": "^7.0.3",
     "express": "^5.1.0",
+    "fflate": "^0.8.4",
     "helmet": "^8.1.0",
     "multer": "^2.0.2",
     "pdfkit": "^0.17.2",
+    "read-excel-file": "^9.3.26",
     "write-excel-file": "^4.1.10",
     "zod": "^4.1.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.0",
-    "fflate": "^0.8.4",
     "prettier": "^3.10.2"
   },
   "overrides": {

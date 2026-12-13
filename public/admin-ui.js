@@ -24,8 +24,16 @@ const auditLabels = {
   check: "Memperbarui ceklis",
   approve: "Menyetujui rekap",
   export: "Mengunduh laporan",
+  import: "Mengimpor data",
 };
 const entityLabels = {
+  anggota: "Anggota kelas",
+  pembayaran: "Pembayaran",
+  pelajaran: "Pelajaran",
+  piket: "Piket",
+  tugas: "Tugas",
+  pengumuman: "Pengumuman",
+  periode: "Periode iuran",
   user: "Akun anggota",
   session: "Sesi",
   settings: "Identitas kelas",
@@ -69,7 +77,7 @@ async function admin() {
   );
   if (adminSection === "settings") {
     $("#admin-panel").innerHTML =
-      `<section class="card settings-card"><div class="settings-summary"><img src="/logo.svg" alt="Logo MyClass"><h2>Identitas kelas</h2><p>Informasi ini akan tampil di ruang kelas semua anggota.</p></div><form id="class-form"><div class="form-fields">${field("class_name", "Nama kelas", "text", classData.class_name)}${field("school_name", "Nama sekolah", "text", classData.school_name)}${field("school_year", "Tahun ajaran", "text", classData.school_year)}</div><div id="class-error" role="alert"></div><div class="form-actions"><button class="btn primary" type="submit">${icon("check")}Simpan identitas</button></div></form></section>`;
+      `<section class="card settings-card"><div class="settings-summary"><img src="/logo.svg" alt="Logo MyClass"><h2>Identitas kelas</h2><p>Informasi ini akan tampil di ruang kelas semua anggota.</p><div class="logo-downloads"><span>Logo resmi MyClass</span><a href="/logo.svg" download="MyClass-logo.svg">Unduh ikon SVG ↗</a><a href="/logo-wordmark.svg" download="MyClass-wordmark.svg">Unduh logo lengkap ↗</a></div></div><form id="class-form"><div class="form-fields">${field("class_name", "Nama kelas", "text", classData.class_name)}${field("school_name", "Nama sekolah", "text", classData.school_name)}${field("school_year", "Tahun ajaran", "text", classData.school_year)}</div><div id="class-error" role="alert"></div><div class="form-actions"><button class="btn primary" type="submit">${icon("check")}Simpan identitas</button></div></form></section>`;
     $("#class-form").onsubmit = async (e) => {
       e.preventDefault();
       e.submitter.disabled = true;

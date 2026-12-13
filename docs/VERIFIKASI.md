@@ -1,6 +1,6 @@
 # Verifikasi MyClass
 
-Tanggal: 12 Desember 2026 (Asia/Jakarta).
+Tanggal: 13 Desember 2026 (Asia/Jakarta).
 
 Alur yang diperiksa: pengguna masuk melalui browser, memakai fungsi sesuai peran, server memvalidasi permintaan dan menyimpan data SQLite/bukti privat, kemudian browser menampilkan perubahan yang tetap ada setelah dimuat ulang.
 
@@ -18,7 +18,16 @@ Alur yang diperiksa: pengguna masuk melalui browser, memakai fungsi sesuai peran
 
 Perbaikan dari pengujian: sidebar dibuat dapat digulir agar tombol Keluar tetap terjangkau pada viewport pendek. Selector pengujian keterangan transaksi dibuat spesifik karena meta description memiliki nama yang sama.
 
-10 pengujian server (9 kelompok API dan 1 migrasi) serta 5 skenario E2E lulus. Bukti runtime lokal dan tangkapan layar berada di direktori test-results yang diabaikan Git; perintah reproduksi tersedia di README.
+20 pengujian server (9 kelompok API, 1 migrasi, 10 kelompok impor-ekspor) serta 9 skenario E2E lulus. Bukti runtime lokal dan tangkapan layar berada di direktori test-results yang diabaikan Git; perintah reproduksi tersedia di README.
+
+Pembaruan pusat data dan logo:
+
+- Sembilan jenis data memiliki template CSV/Excel, pratinjau, pemeriksaan kolom serta referensi, status per baris, dan transaksi impor atomik. Data duplikat tidak ditimpa. Diuji bahwa kegagalan baris kedua membatalkan baris pertama dan bahwa penyimpanan kedua pada pratinjau yang sama ditolak.
+- Pratinjau diikat ke akun/sesi, berlaku 15 menit, dan memvalidasi ulang data saat simpan. Sandi baru dibangkitkan acak dan hanya dikirim sekali pada respons impor; ekspor tidak memuat sandi atau catatan kesehatan. Ekspor siswa hanya berisi absensi/pembayaran pribadinya.
+- File teks salah format, lebih dari 500 baris, berkas di atas 2 MB, rumus Excel, dan ZIP dengan isi lebih dari 20 MB ditolak. Nominal negatif, referensi nomor absen yang tidak ada, dan total pembayaran yang melebihi sisa tagihan juga ditolak.
+- Pengeluaran memerlukan PNG/JPEG yang valid; nota ditolak untuk siswa selama pratinjau dan dapat diakses setelah transaksi disimpan. Pemasukan iuran dengan awalan khusus tidak dapat diimpor ulang sebagai transaksi kas kedua.
+- Sebanyak 27 kombinasi ekspor (9 modul × CSV/Excel/PDF) diperiksa. Workbook Excel dibuka ulang; PDF diperiksa headernya dan contoh jadwal dua halaman dirender dengan Poppler lalu dilihat untuk memastikan logo, kolom, header berulang, dan nomor halaman terbaca.
+- Browser menguji impor anggota, unduhan kredensial, impor tugas Excel, perbaikan file, nota, serta unduhan pribadi dan PDF di HP. Screenshot baru: `import-preview-desktop.png` dan `export-mobile.png`. Logo pada header HP terbukti terlihat dan tombolnya membuka beranda; logo SVG juga dapat diunduh dari pengaturan admin.
 
 Pembaruan desain dan admin BPH:
 

@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import writeXlsxFile from "write-excel-file/node";
 import PDFDocument from "pdfkit";
 import { adminRouter, classInfo } from "./admin.js";
+import { transferRouter } from "./transfers.js";
 import {
   db,
   all,
@@ -143,6 +144,7 @@ const roles =
       ? next()
       : next(fail(403, "Peran Anda tidak memiliki akses ini."));
 app.use("/api/admin", adminRouter);
+app.use("/api/transfers", transferRouter);
 app.get("/api/class", (req, res) => res.json(classInfo()));
 app.get("/api/me", (req, res) =>
   res.json({
@@ -353,6 +355,8 @@ app.post("/api/ledger", roles("bendahara"), (req, res) => {
     .parse(req.body);
   if (b.kind === "keluar" && !b.file_id)
     throw fail(400, "Nota wajib untuk pengeluaran.");
+  if (b.kind === "masuk" && b.description.startsWith("Iuran kelas • "))
+    throw fail(400, "Gunakan Catat bayar untuk iuran siswa.");
   ownedFile(b.file_id, "receipt", req.user.id);
   transaction(() => {
     run(
@@ -753,10 +757,11 @@ app.use("/api", (req, res) =>
 );
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
+  const uploadError = err instanceof multer.MulterError;
   const status =
     err instanceof z.ZodError
       ? 400
-      : err.code === "LIMIT_FILE_SIZE"
+      : uploadError
         ? 400
         : err.code?.startsWith("SQLITE_CONSTRAINT") ||
             (err.errcode & 255) === 19
@@ -767,10 +772,14 @@ app.use((err, req, res, next) => {
     error:
       err instanceof z.ZodError
         ? "Data tidak valid. Periksa seluruh kolom."
-        : status === 409
-          ? "Data duplikat atau relasi tidak valid."
-          : err.code === "LIMIT_FILE_SIZE"
-            ? "Ukuran bukti maksimal 5 MB."
+        : uploadError
+          ? err.code === "LIMIT_FILE_SIZE"
+            ? req.originalUrl.startsWith("/api/transfers/")
+              ? "Setiap file impor atau nota maksimal 2 MB."
+              : "Ukuran bukti maksimal 5 MB."
+            : "Unggahan tidak sesuai formulir. Impor menerima satu file data dan maksimal 20 nota."
+          : status === 409 && !err.status
+            ? "Data duplikat atau relasi tidak valid."
             : status === 500
               ? "Terjadi kesalahan server."
               : err.message,

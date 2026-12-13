@@ -48,6 +48,12 @@ Jika memperbarui database demo versi lama, jalankan **npm run seed:admin** sekal
 
 ## Fitur dan akses
 
+### Impor dan ekspor semua modul
+
+Menu **Impor & ekspor** menyediakan template, unggah CSV/Excel, pemeriksaan per baris, dan konfirmasi sebelum penyimpanan untuk anggota, absensi, buku kas, periode/pembayaran iuran, jadwal pelajaran, piket, tugas, dan pengumuman. Jenis data dan tindakan yang terlihat mengikuti peran. Ekspor Excel/CSV/PDF tersedia sesuai akses, dengan logo dan nomor halaman pada PDF.
+
+Petunjuk format file, urutan impor, nota wajib, dan perlindungan data ada di [panduan impor-ekspor](docs/IMPOR_EKSPOR.md). Logo juga dapat diunduh melalui **Admin BPH → Identitas kelas** dan selalu terlihat pada header HP.
+
 | Modul        | Perilaku                                                                                                                                                                                                                                           |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Ringkasan    | Jumlah anggota, ringkasan kehadiran hari ini, saldo, pelajaran, tugas, piket, pengumuman                                                                                                                                                           |
@@ -102,11 +108,13 @@ npm run test:e2e
 npm audit
 ```
 
-Pengujian memakai database fiktif terpisah di `test-results/`, tidak mengubah `data/` utama. Port uji adalah 3101 (API) dan 3102 (browser). Kedua port harus kosong. `fflate` dipakai untuk memeriksa isi ZIP/XML ekspor XLSX dalam pengujian.
+Pengujian memakai database fiktif terpisah di `test-results/`, tidak mengubah `data/` utama. Port uji adalah 3101 (API), 3102 (browser), dan 3103 (impor-ekspor). Ketiganya harus kosong. `fflate` memeriksa batas isi arsip Excel, dan `read-excel-file` membaca file XLSX. Contoh PDF untuk pemeriksaan visual ditulis ke `tmp/pdfs/` yang diabaikan Git.
 
 - 9 kelompok API: sesi/CSRF/Origin/pembatasan login, seluruh peran, bukti privat, absensi dan rollback, kas dan kelebihan pembayaran, jadwal/piket/progres pribadi, validitas PDF/CSV/XLSX, pencabutan sesi setelah ganti sandi, serta pengelolaan admin BPH dan pencabutan sesi saat peran/status berubah.
 - 1 pengujian migrasi database versi lama: ID dan catatan tetap utuh, relasi foreign key valid, serta snapshot backup dan migrasi idempoten.
+- 10 kelompok impor-ekspor: seluruh modul, CSV BOM/titik koma, template Excel, sandi acak, pratinjau terikat sesi, replay, kegagalan atomik, pembayaran berlebih, nota, konflik data, masa berlaku, batas berkas/rumus/ZIP, perlindungan iuran ganda, serta ekspor 27 kombinasi modul/format dan privasinya. Total server: **20 pengujian**.
 - 5 skenario browser Chromium: admin BPH membuat/mengubah/menonaktifkan akun, mengatur ulang sandi, memperbarui identitas kelas, dan memakai kartu anggota di ponsel; sekretaris menyimpan absensi dan mengunduh laporan; bendahara mengunggah nota dan menerima iuran lalu berganti ke siswa untuk memeriksa privasi; ketua menerbitkan pengumuman/tugas/persetujuan; siswa pada viewport 390 px menandai tugas dan memuat ulang progres.
+- 4 skenario browser impor-ekspor: admin mengimpor anggota dan mengunduh sandi sekali, sekretaris memperbaiki file lalu mengimpor tugas Excel, bendahara mengimpor pengeluaran dengan nota, dan siswa mengekspor data sendiri di HP sambil melihat logo. Total E2E: **9 skenario**.
 - Tangkapan layar: `test-results/dashboard-desktop.png`, `test-results/dashboard-mobile.png`, `test-results/login-redesign.png`, `test-results/dashboard-admin.png`, `test-results/admin-members-desktop.png`, dan `test-results/admin-members-mobile.png`. Trace disimpan saat kegagalan; lihat dengan `npx playwright show-trace <path-trace.zip>`.
 
 Hasil verifikasi implementasi dicatat di [docs/VERIFIKASI.md](docs/VERIFIKASI.md).
