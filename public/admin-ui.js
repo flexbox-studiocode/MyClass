@@ -12,6 +12,8 @@ const auditLabels = {
   update_account: "Memperbarui akun",
   reset_password: "Mengatur ulang sandi",
   update_class: "Memperbarui identitas kelas",
+  update_class_photo: "Mengganti foto kelas",
+  remove_class_photo: "Menghapus foto kelas",
   change_password: "Mengubah sandi",
   create: "Menambahkan data",
   assign: "Mengatur petugas",
@@ -76,26 +78,7 @@ async function admin() {
       }),
   );
   if (adminSection === "settings") {
-    $("#admin-panel").innerHTML =
-      `<section class="card settings-card"><div class="settings-summary"><img src="/logo.svg" alt="Logo MyClass"><h2>Identitas kelas</h2><p>Informasi ini akan tampil di ruang kelas semua anggota.</p><div class="logo-downloads"><span>Logo resmi MyClass</span><a href="/logo.svg" download="MyClass-logo.svg">Unduh ikon SVG ↗</a><a href="/logo-wordmark.svg" download="MyClass-wordmark.svg">Unduh logo lengkap ↗</a></div></div><form id="class-form"><div class="form-fields">${field("class_name", "Nama kelas", "text", classData.class_name)}${field("school_name", "Nama sekolah", "text", classData.school_name)}${field("school_year", "Tahun ajaran", "text", classData.school_year)}</div><div id="class-error" role="alert"></div><div class="form-actions"><button class="btn primary" type="submit">${icon("check")}Simpan identitas</button></div></form></section>`;
-    $("#class-form").onsubmit = async (e) => {
-      e.preventDefault();
-      e.submitter.disabled = true;
-      try {
-        classData = await api("/admin/class", {
-          method: "PUT",
-          body: JSON.stringify(Object.fromEntries(new FormData(e.target))),
-        });
-        shell();
-        await navigate("admin");
-        toast("Identitas kelas berhasil diperbarui.");
-      } catch (err) {
-        $("#class-error").innerHTML =
-          `<div class="error">${esc(err.message)}</div>`;
-      } finally {
-        e.submitter.disabled = false;
-      }
-    };
+    renderClassSettings();
     return;
   }
   if (adminSection === "audit") {

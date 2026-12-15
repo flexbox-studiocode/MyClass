@@ -41,6 +41,9 @@ const icons = {
   check: "M5 12l4 4L19 6",
   download: "M12 3v12 M7 10l5 5 5-5 M4 17v4h16v-4",
   upload: "M12 16V3 M7 8l5-5 5 5 M4 17v4h16v-4",
+  camera: "M3 7h4l2-3h6l2 3h4v14H3z M16 13a4 4 0 11-8 0 4 4 0 018 0",
+  image: "M3 3h18v18H3z M3 17l5-6 4 4 4-7 5 7 M9 7h.01",
+  school: "M3 21h18 M5 21V9l7-6 7 6v12 M9 21v-6h6v6 M9 10h.01 M15 10h.01",
   exchange: "M3 7h16m-4-4 4 4-4 4 M21 17H5m4-4-4 4 4 4",
   menu: "M3 6h18 M3 12h18 M3 18h18",
   close: "M6 6l12 12 M6 18L18 6",
@@ -141,7 +144,7 @@ function navButton([key, i, label]) {
 }
 function shell() {
   $("#app").innerHTML =
-    `<div class="mobile-overlay"></div><aside class="sidebar">${brand()}<div class="workspace-label">WORKSPACE KELAS</div><div class="class-chip"><span class="class-icon">${icon("calendar")}</span><div><b>${esc(classData.class_name)}</b><small>${esc(classData.school_year)}</small></div></div><nav aria-label="Navigasi utama"><div class="nav-caption">Aktivitas kelas</div>${visibleNav()
+    `<div class="mobile-overlay"></div><aside class="sidebar">${brand()}<div class="workspace-label">WORKSPACE KELAS</div><div class="class-chip"><span class="class-icon class-chip-avatar">${classAvatar()}</span><div><b>${esc(classData.class_name)}</b><small>${esc(classData.school_year)}</small></div></div><nav aria-label="Navigasi utama"><div class="nav-caption">Aktivitas kelas</div>${visibleNav()
       .filter(([key]) => !["reports", "data", "admin", "profile"].includes(key))
       .map(navButton)
       .join(

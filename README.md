@@ -39,7 +39,7 @@ Pembaruan 12 Desember 2026: beranda dengan ilustrasi original, identitas MyClass
 Akun **Admin BPH khusus** mengelola menu **Admin BPH**:
 
 1. **Anggota & peran** — tambah akun, cari anggota, filter peran, edit nama/email/nomor/peran, nonaktifkan/aktifkan akun, dan atur ulang sandi.
-2. **Identitas kelas** — nama kelas, nama sekolah, dan tahun ajaran yang tersimpan untuk seluruh anggota.
+2. **Identitas kelas** — nama kelas, nama sekolah, tahun ajaran, foto profil, dan foto sampul yang tersimpan untuk seluruh anggota.
 3. **Riwayat aktivitas** — 200 aktivitas terbaru dengan istilah Indonesia, tanpa detail surat kesehatan atau sandi.
 
 Admin tidak masuk daftar absensi/iuran/piket. Sekretaris, bendahara, dan ketua tetap menjadi anggota kelas dengan tugas masing-masing. Admin tidak dapat menonaktifkan atau mengganti perannya sendiri, dan minimal satu admin harus tetap aktif. Perubahan peran/email/status serta reset sandi mencabut sesi pengguna terkait; akun nonaktif tidak bisa login. Riwayat anggota tetap tersimpan, bukan dihapus.
@@ -47,6 +47,17 @@ Admin tidak masuk daftar absensi/iuran/piket. Sekretaris, bendahara, dan ketua t
 Jika memperbarui database demo versi lama, jalankan **npm run seed:admin** sekali. Perintah ini menambahkan akun admin demo tanpa menghapus data atau mengatur ulang sandi akun yang sudah ada. Database lama dimigrasikan otomatis, dengan snapshot SQLite di **DATA_DIR/before-admin-<waktu>.sqlite** sebelum perubahan tabel pengguna.
 
 ## Fitur dan akses
+
+### Foto profil dan sampul kelas
+
+Pembaruan 15 Desember 2026: beranda kini menampilkan sampul, avatar, nama kelas, sekolah, dan tahun ajaran dalam satu kartu identitas. Avatar kelas juga tampil pada navigasi. Identitas aplikasi tetap memakai logo MyClass.
+
+Untuk menambahkan foto: masuk sebagai **Admin BPH → Identitas kelas → Foto & tampilan → Unggah foto**, pilih gambar, periksa pratinjau potongan tengahnya, lalu tekan **Unggah foto** pada dialog. Tombol **Ubah tampilan kelas** di beranda juga membuka pengaturan ini. Foto dapat diganti atau dihapus; jika belum ada foto, aplikasi memakai inisial dan sampul bawaan.
+
+- Format **JPG, PNG, atau WebP** tanpa animasi; ukuran maksimal **5 MB**, minimal **64 × 64 piksel**, dan maksimal **24 megapiksel**.
+- Server mendekode gambar, menyesuaikan orientasi, memotong bagian tengah, dan menyimpan WebP tanpa metadata EXIF/ICC. Foto profil menjadi **512 × 512**, sampul **1600 × 600**. Pratinjau menampilkan rasio potongan yang sesuai; belum tersedia penggeseran titik potong secara manual.
+- Foto hanya dapat diubah admin, dan hanya dapat dibuka pengguna yang sudah login. Berkas disimpan di **DATA_DIR/class-media**, di luar direktori public. Endpoint tidak menyimpan cache foto di browser. Foto yang diganti/dihapus dibersihkan; perubahan dicatat pada audit. Cadangan seluruh DATA_DIR mencakup foto kelas.
+- Pengujian membuktikan foto tetap tersedia sesudah server dimulai ulang, metadata gambar dibuang, dan request tamu maupun mutasi dari peran lain ditolak. Screenshot memakai gambar fiktif sebagai fixture pengujian; aplikasi utama tidak otomatis memasang foto contoh.
 
 ### Impor dan ekspor semua modul
 
@@ -112,9 +123,11 @@ Pengujian memakai database fiktif terpisah di `test-results/`, tidak mengubah `d
 
 - 9 kelompok API: sesi/CSRF/Origin/pembatasan login, seluruh peran, bukti privat, absensi dan rollback, kas dan kelebihan pembayaran, jadwal/piket/progres pribadi, validitas PDF/CSV/XLSX, pencabutan sesi setelah ganti sandi, serta pengelolaan admin BPH dan pencabutan sesi saat peran/status berubah.
 - 1 pengujian migrasi database versi lama: ID dan catatan tetap utuh, relasi foreign key valid, serta snapshot backup dan migrasi idempoten.
-- 10 kelompok impor-ekspor: seluruh modul, CSV BOM/titik koma, template Excel, sandi acak, pratinjau terikat sesi, replay, kegagalan atomik, pembayaran berlebih, nota, konflik data, masa berlaku, batas berkas/rumus/ZIP, perlindungan iuran ganda, serta ekspor 27 kombinasi modul/format dan privasinya. Total server: **20 pengujian**.
+- 10 kelompok impor-ekspor: seluruh modul, CSV BOM/titik koma, template Excel, sandi acak, pratinjau terikat sesi, replay, kegagalan atomik, pembayaran berlebih, nota, konflik data, masa berlaku, batas berkas/rumus/ZIP, perlindungan iuran ganda, serta ekspor 27 kombinasi modul/format dan privasinya.
+- 1 kelompok API foto kelas: unggah/ganti/hapus, RBAC, CSRF/Origin, dekode gambar rusak/SVG/terlalu kecil/terlalu besar, stripping metadata, dimensi keluaran, pembersihan file, dan persistensi sesudah restart. Total server: **21 pengujian**.
 - 5 skenario browser Chromium: admin BPH membuat/mengubah/menonaktifkan akun, mengatur ulang sandi, memperbarui identitas kelas, dan memakai kartu anggota di ponsel; sekretaris menyimpan absensi dan mengunduh laporan; bendahara mengunggah nota dan menerima iuran lalu berganti ke siswa untuk memeriksa privasi; ketua menerbitkan pengumuman/tugas/persetujuan; siswa pada viewport 390 px menandai tugas dan memuat ulang progres.
-- 4 skenario browser impor-ekspor: admin mengimpor anggota dan mengunduh sandi sekali, sekretaris memperbaiki file lalu mengimpor tugas Excel, bendahara mengimpor pengeluaran dengan nota, dan siswa mengekspor data sendiri di HP sambil melihat logo. Total E2E: **9 skenario**.
+- 4 skenario browser impor-ekspor: admin mengimpor anggota dan mengunduh sandi sekali, sekretaris memperbaiki file lalu mengimpor tugas Excel, bendahara mengimpor pengeluaran dengan nota, dan siswa mengekspor data sendiri di HP sambil melihat logo.
+- 2 skenario browser profil kelas: unggah foto profil/sampul dengan pratinjau, tampil untuk anggota setelah reload, penolakan akses tamu, membatalkan pilihan, mengganti foto, dan menghapusnya dari HP. Total E2E: **11 skenario**. Screenshot: `test-results/class-profile-desktop.png`, `class-profile-mobile.png`, dan `class-profile-settings.png`.
 - Tangkapan layar: `test-results/dashboard-desktop.png`, `test-results/dashboard-mobile.png`, `test-results/login-redesign.png`, `test-results/dashboard-admin.png`, `test-results/admin-members-desktop.png`, dan `test-results/admin-members-mobile.png`. Trace disimpan saat kegagalan; lihat dengan `npx playwright show-trace <path-trace.zip>`.
 
 Hasil verifikasi implementasi dicatat di [docs/VERIFIKASI.md](docs/VERIFIKASI.md).

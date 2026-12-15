@@ -1,6 +1,6 @@
 # Verifikasi MyClass
 
-Tanggal: 13 Desember 2026 (Asia/Jakarta).
+Tanggal: 15 Desember 2026 (Asia/Jakarta).
 
 Alur yang diperiksa: pengguna masuk melalui browser, memakai fungsi sesuai peran, server memvalidasi permintaan dan menyimpan data SQLite/bukti privat, kemudian browser menampilkan perubahan yang tetap ada setelah dimuat ulang.
 
@@ -18,7 +18,16 @@ Alur yang diperiksa: pengguna masuk melalui browser, memakai fungsi sesuai peran
 
 Perbaikan dari pengujian: sidebar dibuat dapat digulir agar tombol Keluar tetap terjangkau pada viewport pendek. Selector pengujian keterangan transaksi dibuat spesifik karena meta description memiliki nama yang sama.
 
-20 pengujian server (9 kelompok API, 1 migrasi, 10 kelompok impor-ekspor) serta 9 skenario E2E lulus. Bukti runtime lokal dan tangkapan layar berada di direktori test-results yang diabaikan Git; perintah reproduksi tersedia di README.
+21 pengujian server (10 kelompok API termasuk foto kelas, 1 migrasi, 10 kelompok impor-ekspor) serta 11 skenario E2E lulus. Bukti runtime lokal dan tangkapan layar berada di direktori test-results yang diabaikan Git; perintah reproduksi tersedia di README.
+
+Pembaruan profil dan sampul kelas:
+
+- Kartu identitas baru di beranda memuat sampul, avatar, sekolah, nama kelas, dan tahun ajaran. Avatar juga muncul pada sidebar. Tanpa unggahan, aplikasi memakai inisial dan desain sampul bawaan. Pengaturan identitas memiliki pratinjau kelas, informasi kelas, dan kartu unggah terpisah untuk profil/sampul.
+- Foto hanya dapat diubah admin BPH; pengguna lain hanya dapat membukanya setelah login. Endpoint tamu ditolak 401, mutasi dari peran lain 403, dan mutasi tanpa token CSRF/Origin yang benar ditolak.
+- Server memakai sharp untuk benar-benar mendekode dan menulis ulang gambar WebP tanpa metadata. Gambar palsu/rusak, SVG, input terlalu kecil, di atas 5 MB, atau di atas 24 megapiksel ditolak. Output avatar 512 × 512 dan sampul 1600 × 600. Berkas tersimpan di DATA_DIR/class-media dengan nama acak di luar public.
+- Penggantian menghapus file lama; penghapusan mengembalikan tampilan bawaan dan tercatat dalam audit. Session dan peran admin diperiksa ulang setelah proses gambar, sebelum penyimpanan. Foto serta sesi tetap bekerja setelah server uji dimulai ulang.
+- Dua skenario browser tambahan menguji pratinjau sebelum unggah, pembatalan, upload kedua jenis foto, penggantian, penghapusan lewat HP, tampilan anggota setelah reload, serta penolakan tamu. Kebijakan CSP membolehkan blob hanya untuk pratinjau gambar lokal; aturan lain tetap memakai default Helmet.
+- Screenshot desktop 1440 px, HP 390 px, serta pengaturan foto diperiksa secara visual. Gambar sekolah dan avatar pada screenshot adalah fixture fiktif untuk pengujian, bukan foto kelas yang dipasang di aplikasi utama.
 
 Pembaruan pusat data dan logo:
 

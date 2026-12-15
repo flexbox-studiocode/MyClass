@@ -6,13 +6,19 @@ export const roleNames = ["admin", "ketua", "sekretaris", "bendahara", "siswa"];
 export function classInfo() {
   const s = Object.fromEntries(
     all(
-      "SELECT key,value FROM settings WHERE key IN ('class_name','school_name','school_year')",
+      "SELECT key,value FROM settings WHERE key IN ('class_name','school_name','school_year','class_avatar','class_cover')",
     ).map((x) => [x.key, x.value]),
   );
   return {
     class_name: s.class_name || "XII Merdeka",
     school_name: s.school_name || "Ruang kelas kita",
     school_year: s.school_year || "2026 / 2027",
+    avatar_url: s.class_avatar
+      ? "/api/class-media/avatar?v=" + s.class_avatar
+      : null,
+    cover_url: s.class_cover
+      ? "/api/class-media/cover?v=" + s.class_cover
+      : null,
   };
 }
 const accountSchema = z

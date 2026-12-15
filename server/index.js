@@ -10,6 +10,7 @@ import writeXlsxFile from "write-excel-file/node";
 import PDFDocument from "pdfkit";
 import { adminRouter, classInfo } from "./admin.js";
 import { transferRouter } from "./transfers.js";
+import { classMediaRouter } from "./class-media.js";
 import {
   db,
   all,
@@ -34,7 +35,13 @@ if (
     "Production memerlukan APP_ORIGIN HTTPS dan COOKIE_SECURE=true",
   );
 app.disable("x-powered-by");
-app.use(helmet());
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: { imgSrc: ["'self'", "data:", "blob:"] },
+    },
+  }),
+);
 app.use(express.json({ limit: "256kb" }));
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const text = z.string().trim().min(1).max(200);
@@ -144,6 +151,7 @@ const roles =
       ? next()
       : next(fail(403, "Peran Anda tidak memiliki akses ini."));
 app.use("/api/admin", adminRouter);
+app.use("/api/class-media", classMediaRouter);
 app.use("/api/transfers", transferRouter);
 app.get("/api/class", (req, res) => res.json(classInfo()));
 app.get("/api/me", (req, res) =>
@@ -776,8 +784,12 @@ app.use((err, req, res, next) => {
           ? err.code === "LIMIT_FILE_SIZE"
             ? req.originalUrl.startsWith("/api/transfers/")
               ? "Setiap file impor atau nota maksimal 2 MB."
-              : "Ukuran bukti maksimal 5 MB."
-            : "Unggahan tidak sesuai formulir. Impor menerima satu file data dan maksimal 20 nota."
+              : req.originalUrl.startsWith("/api/class-media/")
+                ? "Ukuran foto kelas maksimal 5 MB."
+                : "Ukuran bukti maksimal 5 MB."
+            : req.originalUrl.startsWith("/api/class-media/")
+              ? "Pilih satu foto JPG, PNG, atau WebP untuk diunggah."
+              : "Unggahan tidak sesuai formulir. Impor menerima satu file data dan maksimal 20 nota."
           : status === 409 && !err.status
             ? "Data duplikat atau relasi tidak valid."
             : status === 500

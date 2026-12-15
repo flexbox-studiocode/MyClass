@@ -4,6 +4,8 @@ import { spawn, spawnSync } from "node:child_process";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { unzipSync, strFromU8 } from "fflate";
+import sharp from "sharp";
+import { existsSync, readdirSync } from "node:fs";
 const base = "http://localhost:3101";
 let server;
 const sessions = {};
@@ -57,6 +59,21 @@ before(async () => {
   }
 });
 after(() => server?.kill());
+async function classPhoto(role, kind, buffer, headers = {}) {
+  const fd = new FormData();
+  if (buffer)
+    fd.append("file", new Blob([buffer], { type: "image/png" }), "foto.png");
+  return fetch(base + "/api/class-media/" + kind, {
+    method: "POST",
+    headers: {
+      Origin: base,
+      Cookie: sessions[role]?.cookie || "",
+      "X-CSRF-Token": sessions[role]?.csrf || "",
+      ...headers,
+    },
+    body: fd,
+  });
+}
 async function req(role, url, body, method = "POST", extra = {}) {
   const s = sessions[role] || {};
   return fetch(base + "/api" + url, {
@@ -686,4 +703,160 @@ test("ubah sandi mencabut seluruh sesi pengguna dan login lama ditolak", async (
     ).status,
     200,
   );
+});
+
+test("foto profil dan sampul kelas: RBAC, dekode gambar, privasi, penggantian dan penghapusan", async () => {
+  const image = await sharp({
+    create: { width: 800, height: 600, channels: 3, background: "#2563eb" },
+  })
+    .jpeg()
+    .withMetadata()
+    .toBuffer();
+  assert.equal((await fetch(base + "/api/class-media/avatar")).status, 401);
+  assert.equal(
+    (await req("admin", "/class-media/avatar", null, "GET")).status,
+    404,
+  );
+  for (const role of ["ketua", "sekretaris", "bendahara"])
+    assert.equal((await classPhoto(role, "avatar", image)).status, 403);
+  assert.equal(
+    (await classPhoto("admin", "avatar", image, { "X-CSRF-Token": "invalid" }))
+      .status,
+    403,
+  );
+  assert.equal(
+    (
+      await classPhoto("admin", "avatar", image, {
+        Origin: "https://asing.example",
+      })
+    ).status,
+    403,
+  );
+  assert.equal((await classPhoto("admin", "other", image)).status, 404);
+  assert.equal((await classPhoto("admin", "avatar")).status, 400);
+  assert.equal(
+    (
+      await classPhoto(
+        "admin",
+        "avatar",
+        Buffer.from(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="blue"/></svg>',
+        ),
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await classPhoto(
+        "admin",
+        "avatar",
+        Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+      )
+    ).status,
+    400,
+  );
+  const tiny = await sharp({
+    create: { width: 10, height: 10, channels: 3, background: "red" },
+  })
+    .png()
+    .toBuffer();
+  assert.equal((await classPhoto("admin", "avatar", tiny)).status, 400);
+  assert.equal(
+    (await classPhoto("admin", "avatar", Buffer.alloc(5 * 1024 * 1024 + 1)))
+      .status,
+    400,
+  );
+  const huge = await sharp({
+    create: { width: 5000, height: 5000, channels: 3, background: "blue" },
+  })
+    .png()
+    .toBuffer();
+  assert.equal((await classPhoto("admin", "avatar", huge)).status, 400);
+  let r = await classPhoto("admin", "avatar", image);
+  assert.equal(r.status, 201);
+  const first = await r.json();
+  assert.ok(first.url.startsWith("/api/class-media/avatar"));
+  let info = await json("ketua", "/class");
+  assert.equal(info.avatar_url, first.url);
+  r = await req("ketua", first.url.replace("/api", ""), null, "GET");
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get("cache-control"), /no-store/);
+  const meta = await sharp(Buffer.from(await r.arrayBuffer())).metadata();
+  assert.equal(meta.format, "webp");
+  assert.equal(meta.width, 512);
+  assert.equal(meta.height, 512);
+  assert.equal(meta.exif, undefined);
+  assert.equal(meta.icc, undefined);
+  const firstId = new URL(first.url, base).searchParams.get("v");
+  assert.ok(
+    existsSync(path.join(env.DATA_DIR, "class-media", firstId + ".webp")),
+  );
+  r = await classPhoto("admin", "cover", image);
+  assert.equal(r.status, 201);
+  const cover = await r.json();
+  const coverMeta = await sharp(
+    Buffer.from(
+      await (
+        await req("ketua", cover.url.replace("/api", ""), null, "GET")
+      ).arrayBuffer(),
+    ),
+  ).metadata();
+  assert.equal(coverMeta.width, 1600);
+  assert.equal(coverMeta.height, 600);
+  await new Promise((resolve) => {
+    server.once("exit", resolve);
+    server.kill();
+  });
+  server = spawn(process.execPath, ["server/index.js"], {
+    env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  server.stderr.on("data", (x) => (logs += x));
+  let resumed = false;
+  for (let i = 0; i < 100; i++) {
+    try {
+      const response = await req("ketua", "/class", null, "GET");
+      if (response.status === 200) {
+        resumed = true;
+        break;
+      }
+    } catch {}
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.ok(resumed, logs);
+  assert.equal((await json("ketua", "/class")).cover_url, cover.url);
+  assert.equal(
+    (await req("ketua", cover.url.replace("/api", ""), null, "GET")).status,
+    200,
+  );
+  r = await classPhoto("admin", "avatar", image);
+  assert.equal(r.status, 201);
+  const replacement = await r.json();
+  assert.notEqual(first.url, replacement.url);
+  assert.equal(
+    existsSync(path.join(env.DATA_DIR, "class-media", firstId + ".webp")),
+    false,
+  );
+  assert.equal(
+    (await req("ketua", "/class-media/avatar", {}, "DELETE")).status,
+    403,
+  );
+  assert.equal(
+    (await req("admin", "/class-media/avatar", {}, "DELETE")).status,
+    200,
+  );
+  assert.equal((await json("admin", "/class")).avatar_url, null);
+  assert.equal(
+    (await req("ketua", "/class-media/avatar", null, "GET")).status,
+    404,
+  );
+  assert.equal(
+    (await req("admin", "/class-media/cover", {}, "DELETE")).status,
+    200,
+  );
+  assert.equal(readdirSync(path.join(env.DATA_DIR, "class-media")).length, 0);
+  const audit = await json("admin", "/audit");
+  assert.ok(audit.some((x) => x.action === "update_class_photo"));
+  assert.ok(audit.some((x) => x.action === "remove_class_photo"));
 });
