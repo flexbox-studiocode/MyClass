@@ -11,6 +11,7 @@ import PDFDocument from "pdfkit";
 import { adminRouter, classInfo } from "./admin.js";
 import { transferRouter } from "./transfers.js";
 import { classMediaRouter } from "./class-media.js";
+import { classroomRouter, withRevision } from "./classroom.js";
 import {
   db,
   all,
@@ -151,6 +152,7 @@ const roles =
       ? next()
       : next(fail(403, "Peran Anda tidak memiliki akses ini."));
 app.use("/api/admin", adminRouter);
+app.use("/api", classroomRouter);
 app.use("/api/class-media", classMediaRouter);
 app.use("/api/transfers", transferRouter);
 app.get("/api/class", (req, res) => res.json(classInfo()));
@@ -441,7 +443,11 @@ app.post("/api/payments", roles("bendahara"), (req, res) => {
   res.status(201).json({ ok: true });
 });
 app.get("/api/lessons", (req, res) =>
-  res.json(all("SELECT * FROM lessons ORDER BY day,start")),
+  res.json(
+    all("SELECT * FROM lessons ORDER BY day,start").map((r) =>
+      withRevision("lessons", r),
+    ),
+  ),
 );
 const lesson = z
   .object({
@@ -532,7 +538,7 @@ app.get("/api/tasks", (req, res) =>
     all(
       "SELECT t.*,COALESCE(c.done,0) done FROM tasks t LEFT JOIN task_checks c ON t.id=c.task_id AND c.user_id=? ORDER BY deadline",
       req.user.id,
-    ),
+    ).map((r) => withRevision("tasks", r)),
   ),
 );
 app.post("/api/tasks", roles("ketua", "sekretaris"), (req, res) => {
@@ -578,7 +584,7 @@ app.get("/api/announcements", (req, res) =>
   res.json(
     all(
       "SELECT a.*,u.name author_name FROM announcements a JOIN users u ON u.id=a.author ORDER BY pinned DESC,a.id DESC",
-    ),
+    ).map((r) => withRevision("announcements", r)),
   ),
 );
 app.post("/api/announcements", roles("ketua"), (req, res) => {

@@ -665,6 +665,207 @@ test("admin BPH mengelola akun dan identitas tanpa akses surat medis atau mutasi
   assert.ok(log.some((x) => x.action === "reset_password"));
   assert.ok(log.every((x) => !("detail" in x)));
 });
+test("edit tugas mempertahankan progres pribadi dan menolak revisi lama serta peran yang tidak berwenang", async () => {
+  await req("ketua", "/tasks", {
+    title: "Tugas edit API",
+    subject: "Kimia",
+    type: "Individu",
+    deadline: "2027-01-20",
+  });
+  const t = (await json("ketua", "/tasks")).find(
+    (x) => x.title === "Tugas edit API",
+  );
+  assert.match(t.revision, /^[a-f0-9]{64}$/);
+  const body = {
+    title: "Tugas diperbarui",
+    subject: "Kimia",
+    type: "Kelompok",
+    deadline: "2027-01-22",
+    revision: t.revision,
+  };
+  for (const role of ["admin", "siswa", "bendahara"])
+    assert.equal(
+      (await req(role, "/tasks/" + t.id, body, "PATCH")).status,
+      403,
+    );
+  assert.equal(
+    (await req("siswa", "/tasks/" + t.id + "/check", { done: true })).status,
+    200,
+  );
+  assert.equal(
+    (await req("sekretaris", "/tasks/" + t.id, body, "PATCH")).status,
+    200,
+  );
+  const personal = (await json("siswa", "/tasks")).find((x) => x.id === t.id);
+  assert.equal(personal.done, 1);
+  assert.equal(personal.title, body.title);
+  assert.equal(personal.deadline, body.deadline);
+  const staff = (await json("ketua", "/tasks")).find((x) => x.id === t.id);
+  assert.equal(staff.done, 0);
+  assert.notEqual(staff.revision, t.revision);
+  assert.equal(staff.revision, personal.revision);
+  const conflict = await req(
+    "ketua",
+    "/tasks/" + t.id,
+    { ...body, title: "Tidak boleh menimpa" },
+    "PATCH",
+  );
+  assert.equal(conflict.status, 409);
+  assert.match((await conflict.json()).error, /pengurus lain/);
+  assert.equal(
+    (
+      await req(
+        "ketua",
+        "/tasks/" + t.id,
+        { ...body, revision: staff.revision, deadline: "2027-02-30" },
+        "PATCH",
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await req(
+        "ketua",
+        "/tasks/999999",
+        { ...body, revision: staff.revision },
+        "PATCH",
+      )
+    ).status,
+    404,
+  );
+  const concurrent = await Promise.all(
+    ["Suntingan satu", "Suntingan dua"].map((title) =>
+      req(
+        "ketua",
+        "/tasks/" + t.id,
+        { ...body, title, revision: staff.revision },
+        "PATCH",
+      ),
+    ),
+  );
+  assert.deepEqual(concurrent.map((r) => r.status).sort(), [200, 409]);
+});
+test("edit pelajaran dan pengumuman memvalidasi jam, bentrok, izin, sematan, dan audit", async () => {
+  const lesson = (await json("sekretaris", "/lessons")).find(
+    (x) => x.day === 2 && x.start === "07:00",
+  );
+  const data = {
+    day: lesson.day,
+    start: lesson.start,
+    end: lesson.end,
+    subject: "Matematika revisi",
+    teacher: lesson.teacher,
+    supplies: "Penggaris dan buku",
+    revision: lesson.revision,
+  };
+  assert.equal(
+    (await req("ketua", "/lessons/" + lesson.id, data, "PATCH")).status,
+    403,
+  );
+  assert.equal(
+    (
+      await req(
+        "sekretaris",
+        "/lessons/" + lesson.id,
+        { ...data, start: "10:00", end: "09:00" },
+        "PATCH",
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await req(
+        "sekretaris",
+        "/lessons/" + lesson.id,
+        { ...data, start: "08:00", end: "10:00" },
+        "PATCH",
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (await req("sekretaris", "/lessons/" + lesson.id, data, "PATCH")).status,
+    200,
+  );
+  assert.equal(
+    (await json("siswa", "/lessons")).find((x) => x.id === lesson.id).supplies,
+    data.supplies,
+  );
+  assert.equal(
+    (await req("sekretaris", "/lessons/" + lesson.id, data, "PATCH")).status,
+    409,
+  );
+  const notice = (await json("ketua", "/announcements"))[0],
+    body = {
+      title: "Informasi kelas direvisi",
+      body: "Isi pengumuman baru yang jelas.",
+      pinned: !notice.pinned,
+      revision: notice.revision,
+    };
+  for (const role of ["admin", "sekretaris", "bendahara", "siswa"])
+    assert.equal(
+      (await req(role, "/announcements/" + notice.id, body, "PATCH")).status,
+      403,
+    );
+  assert.equal(
+    (await req("ketua", "/announcements/" + notice.id, body, "PATCH")).status,
+    200,
+  );
+  const changed = (await json("siswa", "/announcements")).find(
+    (x) => x.id === notice.id,
+  );
+  assert.equal(changed.title, body.title);
+  assert.equal(changed.body, body.body);
+  assert.equal(changed.pinned, +body.pinned);
+  assert.equal(changed.author, notice.author);
+  const audit = await json("ketua", "/audit");
+  assert.ok(audit.some((x) => x.action === "update" && x.entity === "task"));
+  assert.ok(audit.some((x) => x.action === "update" && x.entity === "lesson"));
+  assert.ok(
+    audit.some((x) => x.action === "update" && x.entity === "announcement"),
+  );
+});
+test("pencarian hanya mencakup isi kelas bersama dan menangani karakter SQL sebagai teks", async () => {
+  assert.equal((await fetch(base + "/api/search?q=kelas")).status, 401);
+  const data = await json("siswa", "/search?q=Matematika");
+  assert.ok(data.results, JSON.stringify(data) + "\n" + logs);
+  assert.ok(data.results.some((x) => x.kind === "lessons"));
+  assert.ok(
+    data.results.every((x) =>
+      ["tasks", "lessons", "announcements"].includes(x.kind),
+    ),
+  );
+  assert.ok(
+    data.results.every(
+      (x) => !("email" in x) && !("body" in x) && !("note" in x),
+    ),
+  );
+  for (const q of [
+    "Catatan rahasia",
+    "sekretaris@myclass.demo",
+    "%",
+    "_",
+    "%%",
+    "__",
+    "!!",
+    "%' OR 1=1 --",
+  ]) {
+    const r = await req(
+      "siswa",
+      "/search?q=" + encodeURIComponent(q),
+      null,
+      "GET",
+    );
+    assert.equal(r.status, q.length < 2 ? 400 : 200);
+    if (q.length >= 2) assert.deepEqual((await r.json()).results, []);
+  }
+  assert.equal(
+    (await req("ketua", "/search?q=" + "a".repeat(81), null, "GET")).status,
+    400,
+  );
+});
 test("ubah sandi mencabut seluruh sesi pengguna dan login lama ditolak", async () => {
   assert.equal(
     (

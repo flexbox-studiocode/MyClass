@@ -16,6 +16,7 @@ const auditLabels = {
   remove_class_photo: "Menghapus foto kelas",
   change_password: "Mengubah sandi",
   create: "Menambahkan data",
+  update: "Mengedit data",
   assign: "Mengatur petugas",
   save: "Menyimpan data",
   delete: "Menghapus data",

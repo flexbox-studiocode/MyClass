@@ -14,15 +14,20 @@
     <link rel="stylesheet" href="/redesign.css" />
     <link rel="stylesheet" href="/transfers.css" />
     <link rel="stylesheet" href="/class-profile.css" />
+    <link rel="stylesheet" href="/workspace.css" />
     <script src="/dashboard.js" defer></script>
     <script src="/admin-ui.js" defer></script>
     <script src="/data-center.js" defer></script>
     <script src="/class-profile.js" defer></script>
+    <script src="/workspace.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
   <body>
     <div id="app"><div class="loading">Memuat ruang kelas…</div></div>
     <div id="toast" role="status" aria-live="polite"></div>
-    <dialog id="modal"><div id="modal-content"></div></dialog>
+    <dialog id="modal" aria-labelledby="modal-title">
+      <div id="modal-content"></div>
+    </dialog>
+    <dialog id="command-palette" aria-label="Pencarian cepat MyClass"></dialog>
   </body>
 </html>

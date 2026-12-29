@@ -41,6 +41,15 @@ const icons = {
   check: "M5 12l4 4L19 6",
   download: "M12 3v12 M7 10l5 5 5-5 M4 17v4h16v-4",
   upload: "M12 16V3 M7 8l5-5 5 5 M4 17v4h16v-4",
+  search: "M20 20l-5-5 M17 10a7 7 0 11-14 0 7 7 0 0114 0",
+  edit: "m15 4 5 5 M4 20l4-1L21 6l-5-5L3 14l-1 7z",
+  clock: "M12 7v5l3 2 M22 12a10 10 0 11-20 0 10 10 0 0120 0",
+  users:
+    "M16 21v-3a5 5 0 00-10 0v3 M14 7a4 4 0 11-8 0 4 4 0 018 0 M17 3a4 4 0 010 8 M22 21v-3a5 5 0 00-4-5",
+  grid: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  book: "M12 5v16 M3 3l9 2 9-2v16l-9 2-9-2z",
+  pin: "m15 3 6 6-3 1-3 5-2 1-4-4 1-2 5-3z M9 15l-6 6",
+  megaphone: "M3 10v6h5l12 5V3L8 8v8 M7 16l2 5h4l-2-4",
   camera: "M3 7h4l2-3h6l2 3h4v14H3z M16 13a4 4 0 11-8 0 4 4 0 018 0",
   image: "M3 3h18v18H3z M3 17l5-6 4 4 4-7 5 7 M9 7h.01",
   school: "M3 21h18 M5 21V9l7-6 7 6v12 M9 21v-6h6v6 M9 10h.01 M15 10h.01",
@@ -154,7 +163,7 @@ function shell() {
       .map(navButton)
       .join(
         "",
-      )}</nav><div class="sidebar-bottom"><div class="sidebar-note"><span class="note-spark">${icon("shield")}</span><strong>Ruang kelas kita.</strong><p>Satu tempat untuk belajar<br>dan tumbuh bersama.</p>${demo ? '<span class="demo-label">DATA DEMO FIKTIF</span>' : `<span>${esc(classData.school_name)}</span>`}</div><button class="logout" id="logout">${icon("logout")}Keluar akun</button></div></aside><div class="workspace"><header class="topbar"><button class="menu-toggle" aria-label="Buka navigasi" aria-expanded="false">${icon("menu")}</button><button class="topbar-home" id="home-logo" aria-label="Buka beranda MyClass"><img src="/logo.svg" alt=""><span>MyClass</span></button><div class="breadcrumb"><span class="breadcrumb-home">${icon("dashboard")}</span><span>/</span><strong id="crumb">Beranda</strong></div><div class="top-right"><span class="date-top">${icon("calendar")}${new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(new Date())}</span><button class="account" id="account-button" aria-label="Buka profil saya"><div class="avatar">${esc(initials(me.name))}</div><div><strong>${esc(me.name)}</strong><small>${roleLabel[me.role]}</small></div><span class="account-chevron">⌄</span></button></div></header><main id="main"></main></div>`;
+      )}</nav><div class="sidebar-bottom"><div class="sidebar-note"><span class="note-spark">${icon("shield")}</span><strong>Ruang kelas kita.</strong><p>Satu tempat untuk belajar<br>dan tumbuh bersama.</p>${demo ? '<span class="demo-label">DATA DEMO FIKTIF</span>' : `<span>${esc(classData.school_name)}</span>`}</div><button class="logout" id="logout">${icon("logout")}Keluar akun</button></div></aside><div class="workspace"><header class="topbar"><button class="menu-toggle" aria-label="Buka navigasi" aria-expanded="false">${icon("menu")}</button><button class="topbar-home" id="home-logo" aria-label="Buka beranda MyClass"><img src="/logo.svg" alt=""><span>MyClass</span></button><div class="breadcrumb"><span class="breadcrumb-home">${icon("dashboard")}</span><span>/</span><strong id="crumb">Beranda</strong></div><div class="top-right"><button class="quick-search-trigger" id="quick-search" aria-label="Cari di MyClass">${icon("search")}<span>Cari di kelas…</span><kbd>Ctrl K</kbd></button><span class="date-top">${icon("calendar")}${new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(new Date())}</span><button class="account" id="account-button" aria-label="Buka profil saya"><div class="avatar">${esc(initials(me.name))}</div><div><strong>${esc(me.name)}</strong><small>${roleLabel[me.role]}</small></div><span class="account-chevron">⌄</span></button></div></header><main id="main"></main></div>`;
   $$("[data-nav]").forEach((b) => (b.onclick = () => navigate(b.dataset.nav)));
   $("#logout").onclick = async () => {
     try {
@@ -164,6 +173,7 @@ function shell() {
       toast(e.message);
     }
   };
+  installWorkspaceTools();
   $("#account-button").onclick = () => navigate("profile");
   $("#home-logo").onclick = () => navigate("dashboard");
   $(".menu-toggle").onclick = () => {
@@ -214,6 +224,8 @@ async function navigate(next) {
       }[page] || dashboard
     )();
     bindNavigation();
+    installWorkspaceTools();
+    revealSearchResult();
   } catch (e) {
     if ($("#main"))
       $("#main").innerHTML = `<div class="error">${esc(e.message)}</div>`;
@@ -275,7 +287,8 @@ function art() {
   return '<img class="hero-illustration" src="/classroom.svg" alt="Ilustrasi buku pelajaran dan kalender kelas">';
 }
 function taskRow(x) {
-  return `<div class="task-row ${x.done ? "done" : ""}"><input type="checkbox" data-task="${x.id}" aria-label="Selesaikan ${esc(x.title)}" ${x.done ? "checked" : ""}><div class="task-info"><div class="lesson-title">${esc(x.title)}</div><div class="lesson-meta">${esc(x.subject)} · ${esc(x.type)}</div></div>${badge(pretty(x.deadline), "amber")}</div>`;
+  const due = deadlineInfo(x);
+  return `<div class="task-row ${x.done ? "done" : ""}"><input type="checkbox" data-task="${x.id}" aria-label="Selesaikan ${esc(x.title)}" ${x.done ? "checked" : ""}><div class="task-info"><div class="lesson-title">${esc(x.title)}</div><div class="lesson-meta">${esc(x.subject)} · ${esc(x.type)}</div></div>${badge(due.label, due.color)}</div>`;
 }
 function bindTaskChecks() {
   if (me.role === "admin") {
@@ -300,6 +313,10 @@ function bindTaskChecks() {
 }
 async function login() {
   page = "login";
+  taskFilters = { query: "", subject: "all", status: "all" };
+  announcementFilters = { query: "", pinned: false };
+  searchFocus = null;
+  if ($("#command-palette").open) closeQuickSearch();
   fetch("/api/config")
     .then((r) => r.json())
     .then((c) => {
@@ -611,7 +628,7 @@ function selectField(name, label, options) {
 }
 function formModal(title, fields, submit) {
   $("#modal-content").innerHTML =
-    `<div class="modal-title"><h2>${esc(title)}</h2><button class="close-modal" aria-label="Tutup">${icon("close")}</button></div><form id="modal-form"><div class="form-fields">${fields}</div><div id="modal-error" role="alert"></div><div class="form-actions"><button type="button" class="btn" id="cancel-modal">Batal</button><button type="submit" class="btn primary">Simpan</button></div></form>`;
+    `<div class="modal-title"><h2 id="modal-title">${esc(title)}</h2><button class="close-modal" aria-label="Tutup">${icon("close")}</button></div><form id="modal-form"><div class="form-fields">${fields}</div><div id="modal-error" role="alert"></div><div class="form-actions"><button type="button" class="btn" id="cancel-modal">Batal</button><button type="submit" class="btn primary">Simpan</button></div></form>`;
   $("#modal").showModal();
   $(".close-modal").onclick = () => $("#modal").close();
   $("#cancel-modal").onclick = () => $("#modal").close();
@@ -621,11 +638,11 @@ function formModal(title, fields, submit) {
     btn.disabled = true;
     try {
       await submit(Object.fromEntries(new FormData(e.target)), e.target);
-      $("#modal").close();
       if (page !== "login") {
-        toast("Perubahan berhasil disimpan.");
         await navigate(page);
+        toast("Perubahan berhasil disimpan.");
       }
+      $("#modal").close();
     } catch (err) {
       $("#modal-error").innerHTML =
         `<div class="error">${esc(err.message)}</div>`;
@@ -658,61 +675,17 @@ function deleteButton(resource, id) {
 function bindDelete() {
   $$("[data-delete]").forEach(
     (b) =>
-      (b.onclick = () =>
+      (b.onclick = () => {
         formModal(
           "Hapus data ini?",
           '<p class="hint">Data ini akan dihapus. Perubahan dicatat di audit trail.</p>',
           () => api("/" + b.dataset.delete, { method: "DELETE" }),
-        )),
+        );
+        const button = $("#modal-form [type=submit]");
+        button.textContent = "Hapus data";
+        button.classList.add("delete-confirm");
+      }),
   );
-}
-async function lessons() {
-  const list = (await api("/lessons")).filter((x) => x.day === dayFilter),
-    can = me.role === "sekretaris";
-  $("#main").innerHTML =
-    heading(
-      "Jadwal pelajaran",
-      "Jadwal pelajaran dan perlengkapan, siap sebelum bel berbunyi.",
-      can
-        ? '<button class="btn primary" id="new-lesson">' +
-            icon("plus") +
-            "Tambah pelajaran</button>"
-        : "",
-    ) +
-    dayTabs() +
-    card(
-      `Pelajaran hari ${days[dayFilter]}`,
-      "Jangan lupa membawa perlengkapan yang dibutuhkan.",
-      list.length
-        ? list
-            .map(
-              (x) =>
-                `<div class="lesson-row"><div class="lesson-time">${esc(x.start)}<br>${esc(x.end)}</div><div class="lesson-marker"></div><div><div class="lesson-title">${esc(x.subject)}</div><div class="lesson-meta">${esc(x.teacher)}</div><p class="hint">${esc(x.supplies) || "Tidak ada perlengkapan khusus."}</p></div>${can ? deleteButton("lessons", x.id) : ""}</div>`,
-            )
-            .join("")
-        : empty(),
-    ) +
-    footer();
-  bindDay();
-  bindDelete();
-  if (can)
-    $("#new-lesson").onclick = () =>
-      formModal(
-        "Tambah jadwal pelajaran",
-        selectField(
-          "day",
-          "Hari",
-          days.slice(1).map((x, i) => [i + 1, x]),
-        ) +
-          field("subject", "Mata pelajaran") +
-          field("teacher", "Guru") +
-          '<div class="form-grid">' +
-          field("start", "Mulai", "time", "07:00") +
-          field("end", "Selesai", "time", "08:30") +
-          "</div>" +
-          field("supplies", "Perlengkapan", "text", "", false),
-        (b) => post("/lessons", { ...b, day: Number(b.day) }),
-      );
 }
 async function duties() {
   const p = await api("/duties?date=" + dutyDate),
@@ -786,75 +759,6 @@ async function duties() {
           ),
         (b) =>
           post("/duties", { day: Number(b.day), user_id: Number(b.user_id) }),
-      );
-}
-async function tasks() {
-  const list = await api("/tasks"),
-    can = ["ketua", "sekretaris"].includes(me.role);
-  $("#main").innerHTML =
-    heading(
-      "Tugas kelas",
-      "Catat tenggat bersama. Simpan progres tugas untuk diri sendiri.",
-      can
-        ? '<button class="btn primary" id="new-task">' +
-            icon("plus") +
-            "Tambah tugas</button>"
-        : "",
-    ) +
-    '<div class="toolbar"><label><span>Tampilkan tugas</span><select id="task-filter"><option value="all">Semua tugas</option><option value="pending">Belum selesai</option><option value="done">Selesai</option></select></label></div><div class="cards-list" id="task-list"></div>' +
-    footer();
-  const draw = () => {
-    const f = $("#task-filter").value;
-    $("#task-list").innerHTML =
-      list
-        .filter((x) => f === "all" || (f === "done" ? x.done : !x.done))
-        .map(
-          (x) =>
-            `<section class="card task-card"><input type="checkbox" data-task="${x.id}" aria-label="Selesaikan ${esc(x.title)}" ${x.done ? "checked" : ""}><div class="task-info">${badge(x.subject)} <span class="hint">${esc(x.type)}</span><h3>${esc(x.title)}</h3>${badge(x.done ? "Selesai" : x.deadline < today() ? "Terlambat" : "Belum selesai", x.done ? "green" : x.deadline < today() ? "red" : "amber")}<p>Tenggat ${pretty(x.deadline)}</p></div>${can ? deleteButton("tasks", x.id) : ""}</section>`,
-        )
-        .join("") || empty("Tidak ada tugas pada filter ini.");
-    bindTaskChecks();
-    bindDelete();
-  };
-  draw();
-  $("#task-filter").onchange = draw;
-  if (can)
-    $("#new-task").onclick = () =>
-      formModal(
-        "Tugas kelas baru",
-        field("title", "Judul tugas") +
-          field("subject", "Mata pelajaran") +
-          selectField("type", "Jenis", [
-            ["Individu", "Individu"],
-            ["Kelompok", "Kelompok"],
-          ]) +
-          field("deadline", "Tenggat", "date", today()),
-        (b) => post("/tasks", b),
-      );
-}
-async function announcements() {
-  const list = await api("/announcements"),
-    can = me.role === "ketua";
-  $("#main").innerHTML =
-    heading(
-      "Pengumuman kelas",
-      "Kesepakatan, pengingat, dan informasi penting tetap mudah ditemukan.",
-      can
-        ? '<button class="btn primary" id="new-announcement">' +
-            icon("plus") +
-            "Tulis pengumuman</button>"
-        : "",
-    ) +
-    `<div class="cards-list">${list.map((x) => `<article class="card announcement">${badge(x.pinned ? "Disematkan" : "Info kelas", x.pinned ? "amber" : "")}<h2>${esc(x.title)}</h2><p>${esc(x.body)}</p><div class="notice-foot"><span>${esc(x.author_name)} · ${esc(x.created.slice(0, 10))}</span>${can ? deleteButton("announcements", x.id) : ""}</div></article>`).join("") || empty()}</div>` +
-    footer();
-  bindDelete();
-  if (can)
-    $("#new-announcement").onclick = () =>
-      formModal(
-        "Tulis pengumuman",
-        field("title", "Judul") +
-          '<label>Isi pengumuman<textarea name="body" maxlength="5000" required></textarea></label><label><input name="pinned" type="checkbox"> Sematkan pengumuman</label>',
-        (b) => post("/announcements", { ...b, pinned: b.pinned === "on" }),
       );
 }
 async function reports() {

@@ -1,6 +1,6 @@
 # Verifikasi MyClass
 
-Tanggal: 15 Desember 2026 (Asia/Jakarta).
+Tanggal: 30 Desember 2026 (Asia/Jakarta).
 
 Alur yang diperiksa: pengguna masuk melalui browser, memakai fungsi sesuai peran, server memvalidasi permintaan dan menyimpan data SQLite/bukti privat, kemudian browser menampilkan perubahan yang tetap ada setelah dimuat ulang.
 
@@ -18,7 +18,15 @@ Alur yang diperiksa: pengguna masuk melalui browser, memakai fungsi sesuai peran
 
 Perbaikan dari pengujian: sidebar dibuat dapat digulir agar tombol Keluar tetap terjangkau pada viewport pendek. Selector pengujian keterangan transaksi dibuat spesifik karena meta description memiliki nama yang sama.
 
-21 pengujian server (10 kelompok API termasuk foto kelas, 1 migrasi, 10 kelompok impor-ekspor) serta 11 skenario E2E lulus. Bukti runtime lokal dan tangkapan layar berada di direktori test-results yang diabaikan Git; perintah reproduksi tersedia di README.
+24 pengujian server (13 kelompok API termasuk foto kelas dan ruang kerja, 1 migrasi, 10 kelompok impor-ekspor) serta 15 skenario E2E lulus. Bukti runtime lokal dan tangkapan layar berada di direktori test-results yang diabaikan Git; perintah reproduksi tersedia di README.
+
+Pembaruan ruang kerja tugas, jadwal, pengumuman, dan pencarian:
+
+- Pengurus dapat mengedit tugas tanpa menghapus progres anggota. API menguji validasi, 403 untuk peran yang tidak berwenang, 404 data hilang, 409 revisi lama, dan dua suntingan bersamaan yang hanya mengizinkan satu penyimpanan. Revisi tidak bergantung pada ceklis pribadi pengguna. Edit dicatat di audit.
+- Edit jadwal menolak jam selesai sebelum mulai dan bentrokan dengan pelajaran lain pada hari yang sama. Edit pengumuman mempertahankan penulis awal; ketua dapat mengatur sematan langsung.
+- Pencarian hanya mengembalikan tugas/pelajaran/pengumuman bersama. Login wajib, kata kunci 2–80 karakter, parameter SQL terikat, serta karakter wildcard/injeksi diperlakukan sebagai teks. Identitas akun, catatan kesehatan, pembayaran pribadi, dan audit tidak dicari.
+- Browser menguji filter tugas dan progres setelah reload, edit tugas dan jadwal, validasi jam, tampilan jadwal mingguan, pencarian pengumuman serta sematan, dan Ctrl+K/keyboard/HP untuk membuka hasil. Siswa tidak memperoleh tombol edit atau menu Admin BPH. Formulir tetap terbuka sampai halaman selesai diperbarui setelah simpan, sehingga masukan filter tidak hilang saat jeda jaringan.
+- Screenshot ruang kerja desktop 1440 px dan HP 390 px tersedia di test-results. Pengujian memastikan halaman tidak melewati lebar viewport.
 
 Pembaruan profil dan sampul kelas:
 
