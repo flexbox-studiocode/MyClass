@@ -48,6 +48,14 @@ Jika memperbarui database demo versi lama, jalankan **npm run seed:admin** sekal
 
 ## Fitur dan akses
 
+### Dashboard dan login untuk HP
+
+Dashboard menampilkan ringkasan kehadiran, saldo kas, jumlah tugas pribadi yang belum selesai, dan anggota kelas. Kartu ringkasan yang memiliki panah dapat diketuk untuk membuka fitur terkait. Akses cepat mengikuti peran; pada HP disusun menjadi tiga tombol ringkas. Progres tugas tetap pribadi, dan tautan pengumuman membuka isi lengkapnya.
+
+Pilih **Hari ini / Besok** pada agenda dashboard untuk menyiapkan perlengkapan. Tombol **Jadwal** membuka hari yang sedang dipilih. Akhir pekan menampilkan keterangan istirahat; tautan jadwal tetap membuka hari sekolah.
+
+Halaman login memiliki kolom 16 px, tombol masuk dengan status proses, **Lihat/Tutup** kata sandi, peringatan Caps Lock, serta bantuan akun dari admin BPH. Pilihan demo hanya mengisi akun; pengguna tetap menekan Masuk sendiri. Tampilan diuji pada lebar 320, 390, 768, dan 1440 px.
+
 ### Ruang kerja yang lebih praktis
 
 - **Tugas kelas:** ringkasan progres pribadi, pencarian judul/mata pelajaran, filter status (belum selesai, lewat tenggat, hari ini, selesai) dan filter pelajaran. Penanda tenggat relatif membantu melihat prioritas. Pengingat beranda membuka daftar tugas yang perlu diperhatikan.
@@ -135,8 +143,9 @@ Pengujian memakai database fiktif terpisah di `test-results/`, tidak mengubah `d
 - 1 kelompok API foto kelas: unggah/ganti/hapus, RBAC, CSRF/Origin, dekode gambar rusak/SVG/terlalu kecil/terlalu besar, stripping metadata, dimensi keluaran, pembersihan file, dan persistensi sesudah restart. Ditambah 3 kelompok edit/revisi/pencarian: total server **24 pengujian**.
 - 5 skenario browser Chromium: admin BPH membuat/mengubah/menonaktifkan akun, mengatur ulang sandi, memperbarui identitas kelas, dan memakai kartu anggota di ponsel; sekretaris menyimpan absensi dan mengunduh laporan; bendahara mengunggah nota dan menerima iuran lalu berganti ke siswa untuk memeriksa privasi; ketua menerbitkan pengumuman/tugas/persetujuan; siswa pada viewport 390 px menandai tugas dan memuat ulang progres.
 - 4 skenario browser impor-ekspor: admin mengimpor anggota dan mengunduh sandi sekali, sekretaris memperbaiki file lalu mengimpor tugas Excel, bendahara mengimpor pengeluaran dengan nota, dan siswa mengekspor data sendiri di HP sambil melihat logo.
-- 2 skenario browser profil kelas: unggah foto profil/sampul dengan pratinjau, tampil untuk anggota setelah reload, penolakan akses tamu, membatalkan pilihan, mengganti foto, dan menghapusnya dari HP. Ditambah 4 skenario ruang kerja: total E2E **15 skenario**. Screenshot: `test-results/class-profile-desktop.png`, `class-profile-mobile.png`, dan `class-profile-settings.png`.
+- 2 skenario browser profil kelas: unggah foto profil/sampul dengan pratinjau, tampil untuk anggota setelah reload, penolakan akses tamu, membatalkan pilihan, mengganti foto, dan menghapusnya dari HP. Ditambah 4 skenario ruang kerja: total E2E **18 skenario**. Screenshot: `test-results/class-profile-desktop.png`, `class-profile-mobile.png`, dan `class-profile-settings.png`.
 - 4 skenario ruang kerja menguji edit tugas dengan progres setelah reload, filter prioritas, edit jadwal dan validasi jam, tampilan mingguan, edit/sematkan pengumuman, pencarian keyboard/HP, serta batas akses siswa. Screenshot: `test-results/workspace-tasks-desktop.png`, `workspace-tasks-mobile.png`, `workspace-lessons-mobile.png`, `workspace-announcements.png`, dan `workspace-search-mobile.png`.
+- 3 skenario dashboard/login menguji kesalahan masuk dan percobaan ulang, bantuan akun, tampilan sandi, agenda besok, tautan jadwal/pengumuman, dan tata letak pada 4 lebar layar. Screenshot: `test-results/login-home-desktop.png`, `login-home-mobile.png`, `dashboard-home-1440.png`, dan `dashboard-home-390.png`.
 - Tangkapan layar: `test-results/dashboard-desktop.png`, `test-results/dashboard-mobile.png`, `test-results/login-redesign.png`, `test-results/dashboard-admin.png`, `test-results/admin-members-desktop.png`, dan `test-results/admin-members-mobile.png`. Trace disimpan saat kegagalan; lihat dengan `npx playwright show-trace <path-trace.zip>`.
 
 Hasil verifikasi implementasi dicatat di [docs/VERIFIKASI.md](docs/VERIFIKASI.md).

@@ -323,24 +323,31 @@ async function login() {
       if (!c.demo && page === "login") $(".demo-logins")?.remove();
     })
     .catch(() => {});
-  $("#app").innerHTML =
-    `<div class="login"><section class="login-story">${brand()}<div><span class="eyebrow">Lebih dekat. Lebih teratur.</span><h1>Kelas kompak.<br>Semua lebih<br>mudah.</h1><p>Absensi, uang kas, jadwal, dan tugas. Semuanya tertata dalam satu ruang kelas.</p>${art()}</div><footer>MyClass · Organize. Connect. Grow.</footer></section><section class="login-form"><div class="login-box"><div class="eyebrow">Selamat datang kembali</div><h2>Masuk ke MyClass</h2><p class="subtitle">Gunakan akun yang diberikan admin BPH kelasmu.</p><form id="login-form"><label>Email<input type="email" name="email" placeholder="nama@kelas.sch.id" autocomplete="username" required></label><label>Kata sandi<input type="password" name="password" placeholder="Masukkan kata sandi" autocomplete="current-password" required></label><div id="login-error" role="alert"></div><button class="btn primary" type="submit">Masuk ke MyClass ${icon("arrow")}</button></form><div class="demo-logins"><p><b>Coba MyClass sesuai peranmu</b><br>Pilih peran untuk mengisi akun demo secara otomatis.</p><div class="demo-buttons">${["admin", "sekretaris", "bendahara", "ketua", "siswa"].map((x) => `<button data-demo="${x}">${roleLabel[x]}</button>`).join("")}</div><p class="hint">Sandi demo: MyClassDemo!2026</p></div></div></section></div>`;
+  $("#app").innerHTML = loginView();
+  bindLoginExtras();
   $$("[data-demo]").forEach(
     (b) =>
       (b.onclick = () => {
         $("[name=email]").value = b.dataset.demo + "@myclass.demo";
         $("[name=password]").value = "MyClassDemo!2026";
+        $$("[data-demo]").forEach((x) =>
+          x.setAttribute("aria-pressed", String(x === b)),
+        );
+        $("#login-error").textContent = "";
       }),
   );
   $("#login-form").onsubmit = async (e) => {
     e.preventDefault();
     const btn = e.submitter;
     btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
+    btn.innerHTML =
+      '<span class="login-spinner" aria-hidden="true"></span> Sedang masuk…';
+    $("#login-error").textContent = "";
     try {
-      const b = await post(
-        "/login",
-        Object.fromEntries(new FormData(e.target)),
-      );
+      const credentials = Object.fromEntries(new FormData(e.target));
+      credentials.email = credentials.email.trim();
+      const b = await post("/login", credentials);
       me = b.user;
       csrf = b.csrf;
       [students, classData] = await Promise.all([
@@ -352,8 +359,11 @@ async function login() {
     } catch (err) {
       $("#login-error").innerHTML =
         `<div class="error">${esc(err.message)}</div>`;
+      $("#login-error").focus();
     } finally {
       btn.disabled = false;
+      btn.removeAttribute("aria-busy");
+      btn.innerHTML = "Masuk ke MyClass " + icon("arrow");
     }
   };
 }

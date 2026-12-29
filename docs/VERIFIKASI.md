@@ -18,7 +18,14 @@ Alur yang diperiksa: pengguna masuk melalui browser, memakai fungsi sesuai peran
 
 Perbaikan dari pengujian: sidebar dibuat dapat digulir agar tombol Keluar tetap terjangkau pada viewport pendek. Selector pengujian keterangan transaksi dibuat spesifik karena meta description memiliki nama yang sama.
 
-24 pengujian server (13 kelompok API termasuk foto kelas dan ruang kerja, 1 migrasi, 10 kelompok impor-ekspor) serta 15 skenario E2E lulus. Bukti runtime lokal dan tangkapan layar berada di direktori test-results yang diabaikan Git; perintah reproduksi tersedia di README.
+24 pengujian server (13 kelompok API termasuk foto kelas dan ruang kerja, 1 migrasi, 10 kelompok impor-ekspor) serta 18 skenario E2E lulus. Bukti runtime lokal dan tangkapan layar berada di direktori test-results yang diabaikan Git; perintah reproduksi tersedia di README.
+
+Pembaruan dashboard dan login untuk HP:
+
+- Ringkasan dashboard menjadi kartu yang dapat membuka fitur, dengan jumlah tugas pribadi yang belum selesai untuk anggota dan jumlah tugas terdaftar untuk admin. Akses cepat mengikuti peran; HP menampilkan tiga pintasan ringkas. Kartu identitas mempertahankan profil/sampul kelas yang sudah tersimpan.
+- Agenda dapat beralih antara hari ini dan besok. Tanggal memakai zona Asia/Jakarta, daftar pelajaran mengikuti hari terpilih, dan tombol Jadwal membuka hari yang sama. Akhir pekan memiliki tampilan kosong yang jelas. Tautan pengumuman membuka dan menyorot entri lengkap.
+- Login menampilkan/samarkan sandi tanpa mengubah isinya, memberi petunjuk Caps Lock dan bantuan admin BPH, menunjukkan proses masuk, memfokuskan pesan error, serta mengaktifkan ulang tombol untuk percobaan berikutnya. Kata sandi tidak disimpan pada localStorage. Kredensial demo tetap memerlukan penekanan tombol Masuk.
+- Tiga skenario browser tambahan menguji kegagalan login dan percobaan ulang, bantuan akun, toggle sandi, perpindahan agenda besok menuju jadwal, pembukaan pengumuman, kartu saldo, serta lebar 320/390/768/1440 px tanpa overflow. Pada HP input login 16 px dan tombol utama minimal 44 px. Screenshot login serta dashboard desktop/HP diperiksa secara visual.
 
 Pembaruan ruang kerja tugas, jadwal, pengumuman, dan pencarian:
 
