@@ -250,7 +250,7 @@ test("siswa pada ponsel menggunakan navigasi dan progres tugas tanpa overflow", 
   await page.getByRole("button", { name: "Buka navigasi" }).click();
   await page.locator("nav [data-nav=attendance]").click();
   await expect(
-    page.getByRole("heading", { name: "Riwayat pribadi" }),
+    page.getByRole("heading", { name: "Riwayat kehadiran saya" }),
   ).toBeVisible();
   await expect(page.locator("main")).not.toContainText("Nadia Putri");
 });

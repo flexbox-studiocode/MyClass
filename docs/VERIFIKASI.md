@@ -18,7 +18,16 @@ Alur yang diperiksa: pengguna masuk melalui browser, memakai fungsi sesuai peran
 
 Perbaikan dari pengujian: sidebar dibuat dapat digulir agar tombol Keluar tetap terjangkau pada viewport pendek. Selector pengujian keterangan transaksi dibuat spesifik karena meta description memiliki nama yang sama.
 
-24 pengujian server (13 kelompok API termasuk foto kelas dan ruang kerja, 1 migrasi, 10 kelompok impor-ekspor) serta 18 skenario E2E lulus. Bukti runtime lokal dan tangkapan layar berada di direktori test-results yang diabaikan Git; perintah reproduksi tersedia di README.
+24 pengujian server (13 kelompok API termasuk foto kelas dan ruang kerja, 1 migrasi, 10 kelompok impor-ekspor) serta 22 skenario E2E lulus. Bukti runtime lokal dan tangkapan layar berada di direktori test-results yang diabaikan Git; perintah reproduksi tersedia di README.
+
+Pembaruan absensi dan uang kas untuk HP:
+
+- Kartu absensi menggantikan tabel input lebar. Tombol status minimal 44 px, pencarian nama/nomor dan filter status hanya menyembunyikan kartu; catatan serta lampiran yang dipilih dipertahankan dalam memori halaman. Mengubah status Sakit ke Izin tidak membuang file. Lampiran tidak disimpan pada localStorage/sessionStorage.
+- Ringkasan Hadir/Sakit/Izin/Alpa mengikuti isian hari terpilih untuk sekretaris dan rekap periode untuk anggota. Savebar menandai perubahan belum tersimpan, menangani error, dan menyimpan seluruh daftar tanpa tergantung filter. Konfirmasi ganti tanggal diuji untuk batal dan lanjut. Rekap bulanan dapat dibuka/tutup, sedangkan riwayat pribadi tidak memuat siswa lain atau catatan medis.
+- Buku kas memakai kartu transaksi pada HP dengan pencarian keterangan, filter jenis, nominal, serta nota. Saldo dan ringkasan arus dana tetap menghitung seluruh transaksi; total nominal hasil filter diberi label tersendiri. Pintasan Buku kas/Iuran/Patungan memindahkan fokus dan posisi gulir ke bagian terkait.
+- Bendahara dapat mencari/filter pembayaran dan membuka form dari kartu siswa. Form mengisi siswa, periode, serta nominal sisa; pembayaran sebagian 5.000 dari tagihan 25.000 diuji melalui browser dan tetap tercatat sesudah reload. Periode lunas tidak dapat disubmit dari form ini. Endpoint server tetap memvalidasi hak akses dan nominal.
+- Siswa hanya melihat kartu pembayaran miliknya. Pencarian siswa, tombol pencatatan, surat, dan catatan medis tidak dirender pada akun siswa. Admin BPH tetap menerima tampilan pengelolaan iuran tanpa daftar tunggakan anggota.
+- Empat skenario tambahan menguji alur di atas, kalkulator pembulatan/bilangan bulat, serta tampilan 320/390/768/1440 px tanpa overflow. Screenshot desktop dan HP diperiksa setelah halaman selesai dirender. Surat dan transaksi tambahan dibuat pada database uji terisolasi.
 
 Pembaruan dashboard dan login untuk HP:
 
